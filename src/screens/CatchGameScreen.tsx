@@ -1,9 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { BounceIn, FadeOutUp, SlideInDown, SlideOutDown, ZoomIn } from 'react-native-reanimated';
+import Animated, {
+  BounceIn,
+  FadeOutUp,
+  withSpring,
+  withTiming,
+  ZoomIn,
+  type EntryExitAnimationFunction,
+} from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import { useDiscoveredPokemon } from '../hooks/queries/usePokemon';
+import { useRecord } from '../hooks/useRecord';
 import { catchPoints, pickHole, popDuration } from '../services/games';
 import { buzz } from '../services/haptics';
 import { playCry, playSfx } from '../services/sound';
@@ -47,7 +55,7 @@ export default function CatchGameScreen() {
   const [timeLeft, setTimeLeft] = useState(DURATION);
   const [score, setScore] = useState(0);
   const [caught, setCaught] = useState<Pokemon[]>([]);
-  const [best, setBest] = useState(0);
+  const { best, submit } = useRecord('catch');
   const [record, setRecord] = useState(false);
   const startedAt = useRef(0);
   const nextKey = useRef(0);
@@ -107,9 +115,8 @@ export default function CatchGameScreen() {
     if (phase !== 'done') return;
     playSfx('win');
     buzz('win');
-    setRecord(score > best);
-    setBest((b) => Math.max(b, score));
-    // Solo al terminar; score/best ya son los finales.
+    setRecord(submit(score));
+    // Solo al terminar; score ya es el final.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
@@ -166,6 +173,22 @@ export default function CatchGameScreen() {
   const secondsLeft = Math.ceil(timeLeft / 1000);
   const hurry = phase === 'playing' && secondsLeft <= 5;
 
+  // Asomarse: sube desde el fondo del hoyo (no desde el borde de la pantalla, que se comería su tiempo visible).
+  const popIn: EntryExitAnimationFunction = () => {
+    'worklet';
+    return {
+      initialValues: { transform: [{ translateY: holeSize }] },
+      animations: { transform: [{ translateY: withSpring(0, { damping: 11, stiffness: 260 }) }] },
+    };
+  };
+  const hide: EntryExitAnimationFunction = () => {
+    'worklet';
+    return {
+      initialValues: { transform: [{ translateY: 0 }] },
+      animations: { transform: [{ translateY: withTiming(holeSize, { duration: 160 }) }] },
+    };
+  };
+
   return (
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
       {header}
@@ -192,8 +215,8 @@ export default function CatchGameScreen() {
                   {mole ? (
                     <Animated.View
                       key={`${mole.key}-${mole.caught}`}
-                      entering={mole.caught ? ZoomIn : SlideInDown.springify().damping(12)}
-                      exiting={mole.caught ? FadeOutUp : SlideOutDown}
+                      entering={mole.caught ? ZoomIn : popIn}
+                      exiting={mole.caught ? FadeOutUp : hide}
                       style={[StyleSheet.absoluteFill, styles.center]}
                     >
                       {mole.caught ? (
@@ -248,7 +271,7 @@ export default function CatchGameScreen() {
         {phase === 'done' ? (
           <Animated.View entering={BounceIn} style={[styles.center, styles.stretch, { gap: spacing.sm }]}>
             <Text style={[styles.textCenter, { ...type.display, fontFamily: fontFamily.display, color: colors.text }]}>
-              ¡{score} puntos! 🎯
+              ¡{score} {score === 1 ? 'punto' : 'puntos'}! 🎯
             </Text>
             <Text style={{ ...type.h2, color: colors.textSecondary }}>
               Atrapaste {caught.length} Pokémon
@@ -268,7 +291,7 @@ export default function CatchGameScreen() {
             </View>
             <Button title="¡Otra vez!" onPress={start} style={styles.stretch} />
           </Animated.View>
-        ) : best > 0 ? (
+        ) : best !== null ? (
           <Text style={{ ...type.body, color: colors.textSecondary }}>🏆 Récord: {best}</Text>
         ) : null}
       </ScrollView>

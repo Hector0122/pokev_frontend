@@ -5,6 +5,7 @@ import {
   catchPoints,
   pickHole,
   popDuration,
+  isNewRecord,
   isPuzzleSolved,
   pickValuePair,
   scramblePuzzle,
@@ -180,4 +181,23 @@ describe('¡Atrápalo!', () => {
     expect(catchPoints(true)).toBe(3);
     expect(catchPoints(false)).toBe(1);
   });
+});
+
+describe('isNewRecord', () => {
+  it('más es mejor: el primero cuenta solo si es mayor que 0', () => {
+    expect(isNewRecord(null, 0, 'high')).toBe(false);
+    expect(isNewRecord(null, 3, 'high')).toBe(true);
+    expect(isNewRecord(5, 5, 'high')).toBe(false);
+    expect(isNewRecord(5, 6, 'high')).toBe(true);
+  });
+
+  it('menos es mejor: el primero siempre es récord, empatar no', () => {
+    expect(isNewRecord(null, 40, 'low')).toBe(true);
+    expect(isNewRecord(20, 20, 'low')).toBe(false);
+    expect(isNewRecord(20, 19, 'low')).toBe(true);
+  });
+});
+
+it('scramblePuzzle con menos de 2 piezas no se cuelga', () => {
+  expect(scramblePuzzle(1)).toEqual([0]);
 });

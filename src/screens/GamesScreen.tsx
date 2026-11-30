@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
-import { playSfx } from '../services/sound';
+import { playSfx, setMuted, useMuted } from '../services/sound';
 import type { MainTabNavigationProp } from '../navigation/types';
 
 const WHITE = '#FFFFFF';
@@ -71,11 +71,25 @@ const GAMES: {
 export default function GamesScreen() {
   const { colors, spacing, radius, type, fontFamily, elevation } = useTheme();
   const navigation = useNavigation<MainTabNavigationProp<'Jugar'>>();
+  const muted = useMuted();
 
   return (
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.huge }}>
-        <Text style={{ ...type.display, fontFamily: fontFamily.display, color: colors.text }}>¡A jugar! 🎮</Text>
+        <View style={styles.row}>
+          <Text style={[styles.flex1, { ...type.display, fontFamily: fontFamily.display, color: colors.text }]}>
+            ¡A jugar! 🎮
+          </Text>
+          <Pressable
+            onPress={() => setMuted(!muted)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={muted ? 'Activar sonido' : 'Silenciar'}
+            style={[styles.sound, { backgroundColor: colors.cardBg, ...elevation.sm }]}
+          >
+            <Text style={styles.soundIcon}>{muted ? '🔇' : '🔊'}</Text>
+          </Pressable>
+        </View>
         {GAMES.map((game, i) => (
           <Animated.View key={game.route} entering={FadeInDown.delay(i * 70)}>
             <Pressable
@@ -126,4 +140,6 @@ const styles = StyleSheet.create({
   white: { color: WHITE },
   soft: { opacity: 0.9 },
   arrow: { fontSize: 32, fontWeight: '700' },
+  sound: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  soundIcon: { fontSize: 24 },
 });

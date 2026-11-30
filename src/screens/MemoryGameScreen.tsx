@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { BounceIn } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
+import { useRecord } from '../hooks/useRecord';
 import { cardArtwork } from '../services/cardDisplay';
 import { buildMemoryDeck } from '../services/games';
 import { buzz } from '../services/haptics';
@@ -29,6 +30,8 @@ export default function MemoryGameScreen() {
   const [open, setOpen] = useState<number[]>([]);
   const [matched, setMatched] = useState<Set<string>>(new Set());
   const [moves, setMoves] = useState(0);
+  const [record, setRecord] = useState(false);
+  const { best, submit } = useRecord('memory', 'low');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -46,13 +49,14 @@ export default function MemoryGameScreen() {
     const next = [...open, index];
     setOpen(next);
     if (next.length < 2) return;
-    setMoves((m) => m + 1);
+    setMoves(moves + 1);
     const [a, b] = next.map((i) => deck[i].item);
     if (a.id === b.id) {
       const all = new Set(matched).add(a.id);
       setMatched(all);
       setOpen([]);
       if (all.size * 2 === deck.length) {
+        setRecord(submit(moves + 1));
         playSfx('win');
         buzz('win');
       } else {
@@ -70,6 +74,7 @@ export default function MemoryGameScreen() {
     setOpen([]);
     setMatched(new Set());
     setMoves(0);
+    setRecord(false);
     setDeck(buildMemoryDeck(withArt));
   }
 
@@ -103,6 +108,7 @@ export default function MemoryGameScreen() {
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
           Encontrá las parejas · {matched.size}/{deck.length / 2}
+          {best !== null ? `  ·  🏆 ${best} intentos` : ''}
         </Text>
         <View style={[styles.grid, { gap: spacing.sm }]}>
           {deck.map((tile, i) => {
@@ -125,6 +131,7 @@ export default function MemoryGameScreen() {
               ¡Lo lograste! 🏆
             </Text>
             <Text style={{ ...type.body, color: colors.textSecondary }}>En {moves} intentos</Text>
+            {record ? <Text style={[styles.record, { ...type.h1, fontFamily: fontFamily.display }]}>🏆 ¡Nuevo récord!</Text> : null}
             <Button title="Jugar otra vez" onPress={restart} style={styles.stretch} />
           </Animated.View>
         ) : null}
@@ -139,6 +146,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   matched: { opacity: 0.85 },
+  record: { color: '#E8B923' },
   textCenter: { textAlign: 'center' },
   stretch: { alignSelf: 'stretch' },
 });

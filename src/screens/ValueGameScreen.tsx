@@ -5,6 +5,7 @@ import Animated, { BounceIn, FadeInDown } from 'react-native-reanimated';
 import { useQueries } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
 import { cardPriceQuery, useCards } from '../hooks/queries/useCards';
+import { useRecord } from '../hooks/useRecord';
 import { cardArtwork, cardTitle } from '../services/cardDisplay';
 import { formatPrice, type CardPrice } from '../services/tcgdex';
 import { pickValuePair } from '../services/games';
@@ -36,7 +37,7 @@ export default function ValueGameScreen() {
   const [pair, setPair] = useState<[Priced, Priced] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
-  const [best, setBest] = useState(0);
+  const { best, submit } = useRecord('value-streak');
 
   useEffect(() => {
     if (!pair && !loading) setPair(pickValuePair(priced));
@@ -51,10 +52,8 @@ export default function ValueGameScreen() {
     if (id === winnerId) {
       playSfx('correct');
       buzz('win');
-      setStreak((s) => {
-        setBest((b) => Math.max(b, s + 1));
-        return s + 1;
-      });
+      setStreak(streak + 1);
+      submit(streak + 1);
     } else {
       playSfx('wrong');
       buzz();
@@ -146,7 +145,7 @@ export default function ValueGameScreen() {
           })}
         </View>
         {chosen ? <Button title="Otra ronda" onPress={nextRound} /> : null}
-        {best > 0 ? (
+        {best !== null ? (
           <Text style={[styles.textCenter, { ...type.caption, color: colors.textSecondary }]}>Mejor racha: {best} 🔥</Text>
         ) : null}
       </ScrollView>

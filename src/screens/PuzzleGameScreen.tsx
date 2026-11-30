@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { BounceIn, LinearTransition } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
-import { cardArtwork } from '../services/cardDisplay';
+import { useRecord } from '../hooks/useRecord';
 import { isPuzzleSolved, scramblePuzzle, shuffle, swapPieces } from '../services/games';
 import { buzz } from '../services/haptics';
 import { playCry, playSfx } from '../services/sound';
@@ -19,6 +19,7 @@ const COLUMNS = 2;
 const SIZES = [6, 8] as const;
 const CARD_RATIO = 3.5 / 2.5;
 const GOLD = '#E8B923';
+const THUMB = 64;
 const WHITE = '#FFFFFF';
 
 /** Rompecabezas — una de nuestras cartas en 6 u 8 piezas; tocá dos piezas para cambiarlas de lugar. ¡Contra reloj! */
@@ -26,7 +27,8 @@ export default function PuzzleGameScreen() {
   const { colors, spacing, radius, type, fontFamily } = useTheme();
   const { width } = useWindowDimensions();
   const cardsQuery = useCards();
-  const withArt = useMemo(() => (cardsQuery.data ?? []).filter((c) => cardArtwork(c)), [cardsQuery.data]);
+  // Solo cartas con foto propia: el sprite de respaldo es cuadrado y estirado a carta se deforma.
+  const withArt = useMemo(() => (cardsQuery.data ?? []).filter((c) => c.imageUrl), [cardsQuery.data]);
 
   const [pieces, setPieces] = useState<(typeof SIZES)[number]>(6);
   const [card, setCard] = useState<Card | null>(null);
@@ -34,7 +36,7 @@ export default function PuzzleGameScreen() {
   const [selected, setSelected] = useState<number | null>(null);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [best, setBest] = useState<Record<number, number>>({});
+  const { best, submit } = useRecord(`puzzle-${pieces}`, 'low');
   const [record, setRecord] = useState(false);
   const lastCardId = useRef<string | undefined>(undefined);
 
@@ -87,9 +89,7 @@ export default function PuzzleGameScreen() {
     if (isPuzzleSolved(next)) {
       const total = Math.max(1, Math.floor((Date.now() - (startedAt ?? Date.now())) / 1000));
       setSeconds(total);
-      const isRecord = best[pieces] === undefined || total < best[pieces];
-      if (isRecord) setBest((b) => ({ ...b, [pieces]: total }));
-      setRecord(isRecord);
+      setRecord(submit(total));
       playSfx('win');
       buzz('win');
       if (card?.pokemon) setTimeout(() => playCry(card.pokemon!.id), 900);
@@ -133,11 +133,11 @@ export default function PuzzleGameScreen() {
   }
 
   const rows = pieces / COLUMNS;
-  const boardWidth = Math.min(width - spacing.lg * 2 - 76, 300); // 76 = la miniatura de referencia
+  const boardWidth = Math.min(width - spacing.lg * 2 - spacing.md - THUMB, 300); // a un lado va la miniatura
   const boardHeight = boardWidth * CARD_RATIO;
   const pieceW = boardWidth / COLUMNS;
   const pieceH = boardHeight / rows;
-  const uri = cardArtwork(card)!;
+  const uri = card.imageUrl!;
 
   return (
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
@@ -193,8 +193,8 @@ export default function PuzzleGameScreen() {
           <View style={[styles.center, { gap: spacing.xxs }]}>
             <Image source={{ uri }} style={[styles.thumb, { borderRadius: radius.sm }]} resizeMode="contain" />
             <Text style={{ ...type.caption, color: colors.textSecondary }}>Así se ve</Text>
-            {best[pieces] !== undefined ? (
-              <Text style={{ ...type.caption, color: colors.textSecondary }}>🏆 {best[pieces]}s</Text>
+            {best !== null ? (
+              <Text style={{ ...type.caption, color: colors.textSecondary }}>🏆 {best}s</Text>
             ) : null}
           </View>
         </View>
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   edge: { borderWidth: 1, borderColor: '#FFFFFFAA' },
   edgeDone: { borderColor: 'transparent' },
   edgeSelected: { borderWidth: 4, borderColor: GOLD },
-  thumb: { width: 64, height: 64 * CARD_RATIO },
+  thumb: { width: THUMB, height: THUMB * CARD_RATIO },
   textCenter: { textAlign: 'center' },
   stretch: { alignSelf: 'stretch' },
 });

@@ -71,6 +71,7 @@ export function buildMemoryDeck<T extends { id: string | number }>(
  */
 export function scramblePuzzle(pieces: number, rand = Math.random): number[] {
   const solved = Array.from({ length: pieces }, (_, i) => i);
+  if (pieces < 2) return solved; // con 1 pieza no hay forma de desacomodarla (el while no terminaría)
   let order = shuffle(solved, rand);
   while (order.some((piece, pos) => piece === pos)) order = shuffle(solved, rand);
   return order;
@@ -99,3 +100,12 @@ export function pickHole(holes: number, occupied: number[], rand = Math.random):
 
 /** Los dorados (raros) valen 3. */
 export const catchPoints = (golden: boolean) => (golden ? 3 : 1);
+
+/**
+ * ¿`value` mejora el récord? 'high' = más es mejor (puntos, racha); 'low' = menos
+ * es mejor (segundos, intentos). Un 0 en 'high' nunca es récord: no se presume.
+ */
+export function isNewRecord(best: number | null, value: number, better: 'high' | 'low'): boolean {
+  if (better === 'high') return value > (best ?? 0);
+  return best === null || value < best;
+}

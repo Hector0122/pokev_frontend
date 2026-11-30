@@ -31,7 +31,10 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: (factory) => factory(),
     withSpring: (toValue) => toValue,
     withTiming: (toValue) => toValue,
-    Easing: { bezier: () => (t) => t, linear: (t) => t },
+    withDelay: (_delay, value) => value,
+    withRepeat: (value) => value,
+    interpolate: () => 0,
+    Easing: { bezier: () => (t) => t, linear: (t) => t, out: () => (t) => t, quad: (t) => t, cubic: (t) => t },
   };
 });
 
@@ -46,3 +49,6 @@ jest.mock('react-native-document-scanner-plugin', () => ({
   ResponseType: { Base64: 'base64', ImageFilePath: 'imageFilePath' },
   ScanDocumentResponseStatus: { Success: 'success', Cancel: 'cancel' },
 }));
+
+// AsyncStorage en memoria (mock oficial de la librería) — récords y "silenciar".
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest'));
