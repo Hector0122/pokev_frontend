@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { BounceIn, FadeInDown } from 'react-native-reanimated';
 import { useQueries } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
 import { cardPriceQuery, useCards } from '../hooks/queries/useCards';
@@ -8,6 +9,7 @@ import { cardArtwork, cardTitle } from '../services/cardDisplay';
 import { formatPrice, type CardPrice } from '../services/tcgdex';
 import { pickValuePair } from '../services/games';
 import { buzz } from '../services/haptics';
+import { playSfx } from '../services/sound';
 import ScreenHeader from '../components/ScreenHeader';
 import Confetti from '../components/Confetti';
 import Button from '../components/Button';
@@ -47,18 +49,21 @@ export default function ValueGameScreen() {
     if (chosen) return;
     setChosen(id);
     if (id === winnerId) {
+      playSfx('correct');
       buzz('win');
       setStreak((s) => {
         setBest((b) => Math.max(b, s + 1));
         return s + 1;
       });
     } else {
+      playSfx('wrong');
       buzz();
       setStreak(0);
     }
   }
 
   function nextRound() {
+    playSfx('flip');
     setChosen(null);
     setPair(pickValuePair(priced));
   }
@@ -99,16 +104,20 @@ export default function ValueGameScreen() {
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
       {header}
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
-        <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
-          {chosen ? (correct ? '¡Correcto! 🎉' : '¡Uy, casi!') : 'Tocá la carta que creés que vale más'}
-        </Text>
+        <Animated.Text
+          key={chosen ? 'a' : 'q'}
+          entering={chosen ? BounceIn : undefined}
+          style={[styles.textCenter, chosen ? { ...type.h1, fontFamily: fontFamily.display, color: colors.text } : { ...type.body, color: colors.textSecondary }]}
+        >
+          {chosen ? (correct ? '¡Correcto! 🎉' : '¡Uy, casi! 😅') : 'Tocá la carta que creés que vale más 💰'}
+        </Animated.Text>
         <View style={[styles.row, { gap: spacing.md }]}>
-          {pair.map(({ card, price }) => {
+          {pair.map(({ card, price }, i) => {
             const isWinner = chosen !== null && card.id === winnerId;
             const isWrongPick = chosen === card.id && !correct;
             return (
+              <Animated.View key={card.id} entering={FadeInDown.delay(i * 120)} style={styles.flex1}>
               <Pressable
-                key={card.id}
                 onPress={() => choose(card.id)}
                 style={[
                   styles.option,
@@ -129,9 +138,10 @@ export default function ValueGameScreen() {
                   {cardTitle(card)}
                 </Text>
                 <Text style={{ ...type.h2, fontFamily: fontFamily.display, color: isWinner ? colors.success : colors.text }}>
-                  {chosen ? `${isWinner ? '👑 ' : ''}${formatPrice(price)}` : '???'}
+                  {chosen ? `${isWinner ? '👑 ' : ''}${formatPrice(price)}` : '❓❓❓'}
                 </Text>
               </Pressable>
+              </Animated.View>
             );
           })}
         </View>
@@ -149,7 +159,7 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row' },
-  option: { flex: 1, alignItems: 'center', borderWidth: 3 },
+  option: { flex: 1, alignItems: 'center', borderWidth: 4 },
   image: { width: '100%', aspectRatio: 2.5 / 3.5 },
   textCenter: { textAlign: 'center' },
   capitalize: { textTransform: 'capitalize' },

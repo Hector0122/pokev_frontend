@@ -11,6 +11,9 @@ import CardRevealScreen from '../screens/CardRevealScreen';
 import ValueGameScreen from '../screens/ValueGameScreen';
 import WhoGameScreen from '../screens/WhoGameScreen';
 import BattleScreen from '../screens/BattleScreen';
+import MemoryGameScreen from '../screens/MemoryGameScreen';
+import PuzzleGameScreen from '../screens/PuzzleGameScreen';
+import CatchGameScreen from '../screens/CatchGameScreen';
 import SetsScreen from '../screens/SetsScreen';
 import SetDetailScreen from '../screens/SetDetailScreen';
 import type { RootStackParamList } from './types';
@@ -42,6 +45,9 @@ export default function RootNavigator() {
         <Stack.Screen name="GameValue" component={ValueGameScreen} />
         <Stack.Screen name="GameWho" component={WhoGameScreen} />
         <Stack.Screen name="GameBattle" component={BattleScreen} />
+        <Stack.Screen name="GameMemory" component={MemoryGameScreen} />
+        <Stack.Screen name="GamePuzzle" component={PuzzleGameScreen} />
+        <Stack.Screen name="GameCatch" component={CatchGameScreen} />
         <Stack.Screen name="Sets" component={SetsScreen} />
         <Stack.Screen name="SetDetail" component={SetDetailScreen} />
       </Stack.Navigator>

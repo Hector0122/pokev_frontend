@@ -49,6 +49,9 @@ export type RootStackParamList = {
   GameValue: undefined;
   GameWho: undefined;
   GameBattle: undefined;
+  GameMemory: undefined;
+  GamePuzzle: undefined;
+  GameCatch: undefined;
   /** Expansiones: todas, y una en detalle con sus cartas. */
   Sets: undefined;
   SetDetail: { setId: string; setName: string };

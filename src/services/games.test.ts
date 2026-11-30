@@ -1,4 +1,16 @@
-import { battleWinner, buildWhoRound, pickValuePair, shuffle } from './games';
+import {
+  battleWinner,
+  buildMemoryDeck,
+  buildWhoRound,
+  catchPoints,
+  pickHole,
+  popDuration,
+  isPuzzleSolved,
+  pickValuePair,
+  scramblePuzzle,
+  shuffle,
+  swapPieces,
+} from './games';
 import { strongestAttack } from './tcgdex';
 import { ownedMatcher } from './cardDisplay';
 import { ownedCountBySet } from '../screens/SetsScreen';
@@ -100,5 +112,72 @@ describe('ownedCountBySet', () => {
     );
     expect(counts.get('sv01')).toBe(2);
     expect(counts.size).toBe(1);
+  });
+});
+
+describe('buildMemoryDeck', () => {
+  it('cada carta aparece exactamente dos veces, sin repetir keys', () => {
+    const deck = buildMemoryDeck([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], 3, seeded())!;
+    expect(deck).toHaveLength(6);
+    expect(new Set(deck.map((t) => t.key)).size).toBe(6);
+    const counts = new Map<string, number>();
+    deck.forEach((t) => counts.set(t.item.id, (counts.get(t.item.id) ?? 0) + 1));
+    expect([...counts.values()]).toEqual([2, 2, 2]);
+  });
+
+  it('ignora duplicados y pide al menos 3 distintas', () => {
+    expect(buildMemoryDeck([{ id: 1 }, { id: 1 }, { id: 2 }])).toBeNull();
+    expect(buildMemoryDeck([{ id: 1 }, { id: 2 }, { id: 3 }], 6)).toHaveLength(6);
+  });
+});
+
+
+describe('rompecabezas', () => {
+  it('mezcla todas las piezas y ninguna arranca en su lugar', () => {
+    for (const pieces of [6, 8]) {
+      for (let seed = 1; seed < 40; seed++) {
+        const order = scramblePuzzle(pieces, seeded(seed));
+        expect([...order].sort()).toEqual(Array.from({ length: pieces }, (_, i) => i));
+        expect(order.some((piece, pos) => piece === pos)).toBe(false);
+      }
+    }
+  });
+
+  it('intercambiar piezas hasta acomodarlas lo resuelve', () => {
+    let order = scramblePuzzle(6, seeded(3));
+    expect(isPuzzleSolved(order)).toBe(false);
+    // Lo que haría el niño: llevar a cada posición la pieza que le toca.
+    for (let pos = 0; pos < order.length; pos++) order = swapPieces(order, pos, order.indexOf(pos));
+    expect(isPuzzleSolved(order)).toBe(true);
+  });
+
+  it('swapPieces no modifica el arreglo original', () => {
+    const order = [1, 0, 2];
+    expect(swapPieces(order, 0, 1)).toEqual([0, 1, 2]);
+    expect(order).toEqual([1, 0, 2]);
+  });
+});
+
+describe('¡Atrápalo!', () => {
+  it('los Pokémon se asoman menos tiempo conforme avanza el juego', () => {
+    expect(popDuration(0, 30000)).toBe(1500);
+    expect(popDuration(15000, 30000)).toBe(1150);
+    expect(popDuration(30000, 30000)).toBe(800);
+    expect(popDuration(99999, 30000)).toBe(800);
+  });
+
+  it('pickHole nunca elige un hoyo ocupado', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const hole = pickHole(9, [0, 4, 8], seeded(seed))!;
+      expect([0, 4, 8]).not.toContain(hole);
+      expect(hole).toBeGreaterThanOrEqual(0);
+      expect(hole).toBeLessThan(9);
+    }
+    expect(pickHole(2, [0, 1])).toBeNull();
+  });
+
+  it('un dorado vale 3 y uno normal 1', () => {
+    expect(catchPoints(true)).toBe(3);
+    expect(catchPoints(false)).toBe(1);
   });
 });

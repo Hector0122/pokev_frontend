@@ -45,3 +45,57 @@ export function battleWinner(a: Fighter, b: Fighter): 'a' | 'b' | 'tie' {
   if (a.hp !== b.hp) return a.hp > b.hp ? 'a' : 'b';
   return 'tie';
 }
+
+/** Memorama: `pairs` cartas distintas, cada una dos veces, mezcladas. Null si no alcanzan 3 parejas. */
+export function buildMemoryDeck<T extends { id: string | number }>(
+  items: T[],
+  pairs = 6,
+  rand = Math.random,
+): { key: string; item: T }[] | null {
+  const unique = [...new Map(items.map((item) => [item.id, item])).values()];
+  if (unique.length < 3) return null;
+  const chosen = shuffle(unique, rand).slice(0, pairs);
+  return shuffle(
+    chosen.flatMap((item) => [
+      { key: `${item.id}-a`, item },
+      { key: `${item.id}-b`, item },
+    ]),
+    rand,
+  );
+}
+
+
+/**
+ * Rompecabezas: `order[posición] = pieza`. Se mezcla sin que ninguna pieza
+ * arranque en su lugar (si no, el niño encuentra piezas "ya puestas" sin hacer nada).
+ */
+export function scramblePuzzle(pieces: number, rand = Math.random): number[] {
+  const solved = Array.from({ length: pieces }, (_, i) => i);
+  let order = shuffle(solved, rand);
+  while (order.some((piece, pos) => piece === pos)) order = shuffle(solved, rand);
+  return order;
+}
+
+/** Intercambia dos posiciones (así se mueven las piezas: tocar una y luego otra). */
+export function swapPieces(order: number[], a: number, b: number): number[] {
+  const next = [...order];
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
+}
+
+export const isPuzzleSolved = (order: number[]) => order.every((piece, pos) => piece === pos);
+
+/** ¡Atrápalo!: cuánto se queda asomado un Pokémon — empieza lento y acelera (1.5s → 0.8s). */
+export function popDuration(elapsedMs: number, totalMs: number): number {
+  const progress = Math.min(1, Math.max(0, elapsedMs / totalMs));
+  return Math.round(1500 - progress * 700);
+}
+
+/** Un hoyo libre al azar (null si están todos ocupados). */
+export function pickHole(holes: number, occupied: number[], rand = Math.random): number | null {
+  const free = Array.from({ length: holes }, (_, i) => i).filter((h) => !occupied.includes(h));
+  return free.length ? free[Math.floor(rand() * free.length)] : null;
+}
+
+/** Los dorados (raros) valen 3. */
+export const catchPoints = (golden: boolean) => (golden ? 3 : 1);

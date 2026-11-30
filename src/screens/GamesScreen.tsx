@@ -1,11 +1,28 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
+import { playSfx } from '../services/sound';
 import type { MainTabNavigationProp } from '../navigation/types';
 
-const GAMES: { route: 'GameBattle' | 'GameValue' | 'GameWho' | 'Sets'; emoji: string; title: string; description: string; color: string }[] = [
+const WHITE = '#FFFFFF';
+
+const GAMES: {
+  route: 'GameBattle' | 'GameValue' | 'GameWho' | 'GameMemory' | 'GamePuzzle' | 'GameCatch' | 'Sets';
+  emoji: string;
+  title: string;
+  description: string;
+  color: string;
+}[] = [
+  {
+    route: 'GameCatch',
+    emoji: '🎯',
+    title: '¡Atrápalo!',
+    description: '¡Rápido! Tocá a los Pokémon antes de que se escondan en la hierba.',
+    color: '#2FA84F',
+  },
   {
     route: 'GameBattle',
     emoji: '⚔️',
@@ -14,18 +31,32 @@ const GAMES: { route: 'GameBattle' | 'GameValue' | 'GameWho' | 'Sets'; emoji: st
     color: '#EE1C25',
   },
   {
+    route: 'GameWho',
+    emoji: '❓',
+    title: '¿Quién es ese Pokémon?',
+    description: 'Mirá la sombra, escuchá su grito y adiviná quién es.',
+    color: '#3B4CCA',
+  },
+  {
+    route: 'GameMemory',
+    emoji: '🧠',
+    title: 'Memorama',
+    description: 'Voltea las cartas y encontrá las parejas iguales.',
+    color: '#9B59D0',
+  },
+  {
+    route: 'GamePuzzle',
+    emoji: '🧩',
+    title: 'Rompecabezas',
+    description: 'Armá una de nuestras cartas en 6 u 8 piezas. ¡Contra reloj!',
+    color: '#00A6A6',
+  },
+  {
     route: 'GameValue',
     emoji: '💰',
     title: '¿Cuál vale más?',
     description: 'Salen dos de nuestras cartas. ¿Adivinás cuál cuesta más?',
-    color: '#E8B923',
-  },
-  {
-    route: 'GameWho',
-    emoji: '❓',
-    title: '¿Quién es ese Pokémon?',
-    description: 'Mirá la sombra y adiviná qué Pokémon de nuestra colección es.',
-    color: '#3B4CCA',
+    color: '#D4A017',
   },
   {
     route: 'Sets',
@@ -44,29 +75,36 @@ export default function GamesScreen() {
   return (
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.huge }}>
-        <Text style={{ ...type.display, fontFamily: fontFamily.display, color: colors.text }}>¡A jugar!</Text>
-        {GAMES.map((game) => (
-          <Pressable
-            key={game.route}
-            onPress={() => navigation.navigate(game.route)}
-            style={[
-              styles.row,
-              {
-                gap: spacing.md,
-                padding: spacing.lg,
-                borderRadius: radius.xl,
-                backgroundColor: colors.cardBg,
-                borderLeftColor: game.color,
-                ...elevation.sm,
-              },
-            ]}
-          >
-            <Text style={styles.emoji}>{game.emoji}</Text>
-            <View style={[styles.flex1, { gap: spacing.xxs }]}>
-              <Text style={{ ...type.h2, color: colors.text }}>{game.title}</Text>
-              <Text style={{ ...type.bodySm, color: colors.textSecondary }}>{game.description}</Text>
-            </View>
-          </Pressable>
+        <Text style={{ ...type.display, fontFamily: fontFamily.display, color: colors.text }}>¡A jugar! 🎮</Text>
+        {GAMES.map((game, i) => (
+          <Animated.View key={game.route} entering={FadeInDown.delay(i * 70)}>
+            <Pressable
+              onPress={() => {
+                playSfx('tap');
+                navigation.navigate(game.route);
+              }}
+              style={({ pressed }) => [
+                styles.row,
+                {
+                  gap: spacing.md,
+                  padding: spacing.lg,
+                  borderRadius: radius.xl,
+                  backgroundColor: game.color,
+                  transform: [{ scale: pressed ? 0.96 : 1 }],
+                  ...elevation.sm,
+                },
+              ]}
+            >
+              <View style={styles.badge}>
+                <Text style={styles.emoji}>{game.emoji}</Text>
+              </View>
+              <View style={[styles.flex1, { gap: spacing.xxs }]}>
+                <Text style={[styles.white, { ...type.h2 }]}>{game.title}</Text>
+                <Text style={[styles.white, styles.soft, { ...type.bodySm }]}>{game.description}</Text>
+              </View>
+              <Text style={[styles.white, styles.arrow]}>›</Text>
+            </Pressable>
+          </Animated.View>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -75,6 +113,17 @@ export default function GamesScreen() {
 
 const styles = StyleSheet.create({
   flex1: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', borderLeftWidth: 6 },
-  emoji: { fontSize: 44 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  badge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FFFFFF33',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emoji: { fontSize: 36 },
+  white: { color: WHITE },
+  soft: { opacity: 0.9 },
+  arrow: { fontSize: 32, fontWeight: '700' },
 });

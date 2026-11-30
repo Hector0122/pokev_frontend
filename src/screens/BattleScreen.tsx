@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { BounceIn, ZoomIn } from 'react-native-reanimated';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
 import { cardTcgQuery, useCards } from '../hooks/queries/useCards';
@@ -9,6 +10,7 @@ import { cardArtwork, cardTitle } from '../services/cardDisplay';
 import { strongestAttack } from '../services/tcgdex';
 import { battleWinner, shuffle } from '../services/games';
 import { buzz } from '../services/haptics';
+import { playCry, playSfx } from '../services/sound';
 import ScreenHeader from '../components/ScreenHeader';
 import FlipCard from '../components/FlipCard';
 import Confetti from '../components/Confetti';
@@ -61,7 +63,12 @@ export default function BattleScreen() {
       pick = { card, attackName: attack?.name ?? 'Placaje', damage: attack?.damage ?? 0, hp, rarity: detail?.rarity ?? card.rarity };
       if (pick.damage > 0) break;
     }
-    if (pick) setDrawn((prev) => ({ ...prev, [role]: pick }));
+    if (pick) {
+      playSfx('flip');
+      setDrawn((prev) => ({ ...prev, [role]: pick }));
+      const pokemonId = pick.card.pokemon?.id;
+      if (pokemonId) setTimeout(() => playCry(pokemonId), 400); // al terminar de voltearse
+    }
     setDrawing(null);
   }
 
@@ -75,12 +82,14 @@ export default function BattleScreen() {
       const outcome = winner === 'a' ? 'DAD' : winner === 'b' ? 'KID' : 'tie';
       setResult(outcome);
       if (outcome !== 'tie') setScore((s) => ({ ...s, [outcome]: s[outcome] + 1 }));
+      playSfx(outcome === 'tie' ? 'wrong' : 'win');
       buzz('win');
     }, 900);
     return () => clearTimeout(timer);
   }, [drawn, result]);
 
   function nextRound() {
+    playSfx('tap');
     setDrawn({});
     setResult(null);
   }
@@ -133,9 +142,9 @@ export default function BattleScreen() {
                     <Text numberOfLines={1} style={[styles.capitalize, { ...type.bodySm, color: colors.text }]}>
                       {cardTitle(mine.card)}
                     </Text>
-                    <Text style={{ ...type.h2, color: colors.danger }}>
+                    <Animated.Text entering={ZoomIn.delay(500)} style={{ ...type.h1, fontFamily: fontFamily.display, color: colors.danger }}>
                       ⚔️ {mine.damage}
-                    </Text>
+                    </Animated.Text>
                     <Text numberOfLines={1} style={{ ...type.caption, color: colors.textSecondary }}>
                       {mine.attackName} · ❤️ {mine.hp} HP
                     </Text>
@@ -152,15 +161,20 @@ export default function BattleScreen() {
               </View>
             );
           })}
+          <View pointerEvents="none" style={styles.vsWrap}>
+            <View style={[styles.vs, { backgroundColor: colors.danger }]}>
+              <Text style={[styles.vsText, { fontFamily: fontFamily.display }]}>VS</Text>
+            </View>
+          </View>
         </View>
 
         {result ? (
-          <View style={[styles.center, { gap: spacing.md }]}>
+          <Animated.View entering={BounceIn} style={[styles.center, { gap: spacing.md }]}>
             <Text style={[styles.textCenter, { ...type.display, fontFamily: fontFamily.display, color: colors.text }]}>
               {result === 'tie' ? '¡Empate!' : `¡Gana ${nameOf(result)}!`}
             </Text>
             <Button title="Otra ronda" onPress={nextRound} style={styles.stretch} />
-          </View>
+          </Animated.View>
         ) : null}
       </ScrollView>
       {result && result !== 'tie' ? <Confetti key={`${score.DAD}-${score.KID}`} /> : null}
@@ -174,6 +188,9 @@ const styles = StyleSheet.create({
   side: { flex: 1, alignItems: 'center', borderWidth: 3, borderColor: 'transparent' },
   winner: { borderColor: GOLD, backgroundColor: GOLD + '22' },
   stats: { alignItems: 'center', gap: 2 },
+  vsWrap: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
+  vs: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: GOLD },
+  vsText: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
   center: { alignItems: 'center' },
   textCenter: { textAlign: 'center' },
   capitalize: { textTransform: 'capitalize' },

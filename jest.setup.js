@@ -9,13 +9,24 @@
 // useSharedValue, useAnimatedStyle, withSpring) — sin esto, cualquier árbol
 // de componentes que renderice Button falla en test.
 jest.mock('react-native-reanimated', () => {
-  const { View } = require('react-native');
+  const { View, Text, Image } = require('react-native');
+  // Animaciones de entrada (FadeInDown.delay(…), ZoomIn, …): encadenables y sin efecto.
+  const entering = { delay: () => entering, springify: () => entering, duration: () => entering, damping: () => entering };
   return {
     __esModule: true,
     default: {
       createAnimatedComponent: (Component) => Component,
       View,
+      Text,
+      Image,
     },
+    FadeInDown: entering,
+    ZoomIn: entering,
+    BounceIn: entering,
+    LinearTransition: entering,
+    SlideInDown: entering,
+    SlideOutDown: entering,
+    FadeOutUp: entering,
     useSharedValue: (initial) => ({ value: initial }),
     useAnimatedStyle: (factory) => factory(),
     withSpring: (toValue) => toValue,
