@@ -94,8 +94,14 @@ export default function AddCardScreen({ navigation, route }: Props) {
   // real, la elegimos sola — "un niño nunca va a agregar cartas escribiendo
   // en el formulario": la búsqueda manual es el respaldo, no el paso 1.
   useEffect(() => {
+    if (nonPokemon) return;
+    // La carta del catálogo ya dice qué Pokémon es: elegirlo directo, sin depender del texto buscado.
+    if (prefill?.prefillPokemonId) {
+      handlePickPokemon({ id: prefill.prefillPokemonId, name: prefill.prefillPokemonName ?? '' });
+      return;
+    }
     const name = prefill?.prefillPokemonName;
-    if (!name || nonPokemon) return;
+    if (!name) return;
     setSearchTerm(name);
     setIsSearching(true);
     setSearchError(null);
@@ -215,7 +221,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
 
       // Animación de "abrir carta" en vez del toast — pero sin sumar clics
       // (pedido explícito: "no quiero tener que dar tantos clics al momento
-      // de guardar"): CardReveal se cierra sola y vuelve a Home.
+      // de guardar"): CardReveal se cierra sola y vuelve a la pantalla de origen.
       const message =
         selected && !wasAlreadyDiscovered
           ? `¡Nuevo Pokémon descubierto!`

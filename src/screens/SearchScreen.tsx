@@ -166,6 +166,7 @@ export default function SearchScreen() {
       // "Pikachu ex") que no matchean con el nombre de la especie en
       // PokeAPI — usamos lo que el usuario efectivamente tipeó para buscar.
       prefillPokemonName: query.trim(),
+      prefillPokemonId: selectedDetail.dexId?.[0],
       prefillSetName: selectedDetail.set.name,
       prefillCardNumber: selectedDetail.localId,
       prefillImageUrl: selectedDetail.image ? cardImageUrl(selectedDetail.image, 'high', 'png') : undefined,

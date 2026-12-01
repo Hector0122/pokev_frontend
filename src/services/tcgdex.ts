@@ -52,6 +52,8 @@ export function storedPrice(card: {
 export interface TcgCardDetail extends TcgCardSummary {
   /** "Pokémon" | "Entrenador" | "Energía" */
   category?: string;
+  /** Número(s) de Pokédex nacional del Pokémon de la carta (varios en cartas TAG TEAM). */
+  dexId?: number[];
   pricing?: TcgPricing;
   hp?: number;
   /** `damage` viene como número (30) o texto con modificador ("30+", "20×"). */

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../theme/ThemeContext';
@@ -18,7 +18,7 @@ const CLOSE_AFTER_MS = 5500;
 /**
  * "¡Abrir carta!" — la carta recién guardada aparece boca abajo, se voltea
  * con confeti y revela cuánto vale. Se cierra sola (no suma clics al
- * guardar); tocar en cualquier lado la cierra antes.
+ * guardar) y vuelve a la pantalla de donde se agregó; tocar en cualquier lado la cierra antes.
  */
 export default function CardRevealScreen({ route, navigation }: Props) {
   const { cardId, headline } = route.params;
@@ -27,17 +27,27 @@ export default function CardRevealScreen({ route, navigation }: Props) {
   const price = useCardPrice(card).data;
   const [flipped, setFlipped] = useState(false);
 
-  const close = () => navigation.navigate('Main', { screen: 'Inicio' });
+  const closed = useRef(false);
+  const doneTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Vuelve a donde estaba (Buscador, Colección…) y una sola vez: el timer no
+  // debe volver a navegar si ya se cerró tocando.
+  const close = () => {
+    if (closed.current) return;
+    closed.current = true;
+    clearTimeout(doneTimer.current);
+    navigation.goBack();
+  };
 
   useEffect(() => {
     const flip = setTimeout(() => {
       setFlipped(true);
       buzz('win');
     }, FLIP_AFTER_MS);
-    const done = setTimeout(close, CLOSE_AFTER_MS);
+    doneTimer.current = setTimeout(close, CLOSE_AFTER_MS);
     return () => {
       clearTimeout(flip);
-      clearTimeout(done);
+      clearTimeout(doneTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

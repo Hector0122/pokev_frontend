@@ -31,6 +31,8 @@ export type RootStackParamList = {
   AddCard:
     | {
         prefillPokemonName?: string;
+        /** Pokédex nacional (de TCGdex): si viene, la especie se elige sola sin buscar por nombre. */
+        prefillPokemonId?: number;
         prefillSetName?: string;
         prefillCardNumber?: string;
         prefillImageUrl?: string;
@@ -43,7 +45,7 @@ export type RootStackParamList = {
       }
     | undefined;
   EditCard: { cardId: string };
-  /** "¡Abrir carta!" tras guardar una — se cierra sola y vuelve a Inicio. */
+  /** "¡Abrir carta!" tras guardar una — se cierra sola y vuelve a la pantalla de origen. */
   CardReveal: { cardId: string; headline: string };
   /** Minijuegos (se llega desde la tab Jugar). */
   GameValue: undefined;
