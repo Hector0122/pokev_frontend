@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useQueries } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
 import { cardPriceQuery, useCardStats, useCards } from '../hooks/queries/useCards';
-import { cardArtwork, cardTitle } from '../services/cardDisplay';
+import { cardThumb, cardTitle } from '../services/cardDisplay';
 import { formatPrice, type CardPrice } from '../services/tcgdex';
 import AppIcon from '../components/AppIcon';
 import AddCardFab from '../components/AddCardFab';
@@ -115,8 +115,8 @@ export default function HomeScreen() {
                   { gap: spacing.sm, borderRadius: radius.md, padding: spacing.sm, marginTop: spacing.sm },
                 ]}
               >
-                {cardArtwork(top.card) ? (
-                  <Image source={{ uri: cardArtwork(top.card)! }} style={styles.topImage} resizeMode="contain" />
+                {cardThumb(top.card) ? (
+                  <Image source={{ uri: cardThumb(top.card)! }} style={styles.topImage} resizeMode="contain" resizeMethod="resize" />
                 ) : null}
                 <View style={styles.flex1}>
                   <Text style={[styles.whiteSoft, { ...type.caption }]}>👑 LA MÁS VALIOSA</Text>
@@ -140,8 +140,8 @@ export default function HomeScreen() {
                 { gap: spacing.lg, backgroundColor: colors.cardBg, borderRadius: radius.lg, padding: spacing.md, ...elevation.sm },
               ]}
             >
-              {cardArtwork(today) ? (
-                <Image source={{ uri: cardArtwork(today)! }} style={styles.todayImage} resizeMode="contain" />
+              {cardThumb(today) ? (
+                <Image source={{ uri: cardThumb(today)! }} style={styles.todayImage} resizeMode="contain" resizeMethod="resize" />
               ) : null}
               <View style={[styles.flex1, { gap: spacing.xxs }]}>
                 <Text style={[styles.capitalize, { ...type.h1, color: colors.text }]}>{cardTitle(today)}</Text>
@@ -171,8 +171,8 @@ export default function HomeScreen() {
                       { backgroundColor: colors.cardBg, borderRadius: radius.md, borderColor: colors.border },
                     ]}
                   >
-                    {cardArtwork(card) ? (
-                      <Image source={{ uri: cardArtwork(card)! }} style={styles.recentImage} resizeMode="contain" />
+                    {cardThumb(card) ? (
+                      <Image source={{ uri: cardThumb(card)! }} style={styles.recentImage} resizeMode="contain" resizeMethod="resize" />
                     ) : null}
                   </View>
                   <Text numberOfLines={1} style={[styles.capitalize, { ...type.caption, color: colors.text }]}>

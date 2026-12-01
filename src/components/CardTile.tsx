@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { typeInfo } from '../services/pokemonTypes';
-import { cardArtwork, cardTitle, categoryIcon } from '../services/cardDisplay';
+import { cardThumb, cardTitle, categoryIcon } from '../services/cardDisplay';
 import { useCardTcg } from '../hooks/queries/useCards';
 import RareShine, { shineKind } from './RareShine';
 import type { Card } from '../api/types';
@@ -20,7 +20,7 @@ interface Props {
  */
 export default function CardTile({ card, onPress }: Props) {
   const { colors, spacing, radius, type, fontFamily, elevation } = useTheme();
-  const artwork = cardArtwork(card);
+  const artwork = cardThumb(card);
   const info = card.pokemon
     ? typeInfo(card.pokemon.primaryType)
     : { ...typeInfo('desconocido'), icon: categoryIcon(card.category) };
@@ -47,7 +47,7 @@ export default function CardTile({ card, onPress }: Props) {
     >
       <View style={[styles.artworkWrap, { backgroundColor: info.color + '22' }]}>
         {artwork ? (
-          <Image source={{ uri: artwork }} style={styles.artwork} resizeMode="contain" />
+          <Image source={{ uri: artwork }} style={styles.artwork} resizeMode="contain" resizeMethod="resize" />
         ) : (
           <Text style={styles.artworkIcon}>{info.icon}</Text>
         )}

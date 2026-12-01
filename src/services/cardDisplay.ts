@@ -11,6 +11,15 @@ export function cardArtwork(card: Pick<Card, 'imageUrl' | 'pokemon'>): string | 
 }
 
 /**
+ * Para miniaturas (grilla, inicio, memorama): las cartas agregadas desde el
+ * Buscador guardan el `high.png` de TCGdex (~600px, cientos de KB); TCGdex
+ * también sirve `low.webp` (~245px, ~10× más liviano), como ya usan Buscador y Expansiones.
+ */
+export function cardThumb(card: Pick<Card, 'imageUrl' | 'pokemon'>): string | null {
+  return cardArtwork(card)?.replace(/\/high\.png$/, '/low.webp') ?? null;
+}
+
+/**
  * "¿Ya la tenemos?" para una carta del catálogo TCGdex: por `tcgdexId` si la
  * guardamos con él, si no por nombre + número (las cartas viejas tienen la
  * expansión como texto libre, no como id).

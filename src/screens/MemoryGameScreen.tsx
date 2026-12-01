@@ -5,7 +5,7 @@ import Animated, { BounceIn } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
 import { useRecord } from '../hooks/useRecord';
-import { cardArtwork } from '../services/cardDisplay';
+import { cardThumb } from '../services/cardDisplay';
 import { buildMemoryDeck } from '../services/games';
 import { buzz } from '../services/haptics';
 import { playCry, playSfx } from '../services/sound';
@@ -24,7 +24,7 @@ export default function MemoryGameScreen() {
   const { colors, spacing, type, fontFamily } = useTheme();
   const { width } = useWindowDimensions();
   const cardsQuery = useCards();
-  const withArt = useMemo(() => (cardsQuery.data ?? []).filter((c) => cardArtwork(c)), [cardsQuery.data]);
+  const withArt = useMemo(() => (cardsQuery.data ?? []).filter((c) => cardThumb(c)), [cardsQuery.data]);
 
   const [deck, setDeck] = useState<{ key: string; item: Card }[] | null>(null);
   const [open, setOpen] = useState<number[]>([]);
@@ -116,7 +116,7 @@ export default function MemoryGameScreen() {
             return (
               <Pressable key={tile.key} onPress={() => flip(i)} style={isMatched ? styles.matched : null}>
                 <FlipCard
-                  imageUri={cardArtwork(tile.item)}
+                  imageUri={cardThumb(tile.item)}
                   flipped={isMatched || open.includes(i)}
                   width={cardWidth}
                   rarity={isMatched ? tile.item.rarity : null}

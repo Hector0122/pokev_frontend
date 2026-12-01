@@ -145,7 +145,18 @@ export function accentVariants(text: string): string[] {
  * implica pedir el detalle completo carta por carta (mismo patrón que
  * `fetchSpeciesList` en pokeapi.ts).
  */
-export async function fetchSetsList(): Promise<TcgSet[]> {
+let setsList: Promise<TcgSet[]> | null = null;
+
+export function fetchSetsList(): Promise<TcgSet[]> {
+  // Una sola lectura por sesión: al abrir la app cada carta de la colección la pedía (leer + parsear AsyncStorage, o bajarla N veces la primera vez).
+  setsList ??= loadSetsList().catch((error) => {
+    setsList = null; // si falló, el próximo intento vuelve a probar
+    throw error;
+  });
+  return setsList;
+}
+
+async function loadSetsList(): Promise<TcgSet[]> {
   try {
     const cached = await AsyncStorage.getItem(SETS_CACHE_KEY);
     if (cached) return JSON.parse(cached) as TcgSet[];

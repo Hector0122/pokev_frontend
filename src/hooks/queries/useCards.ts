@@ -10,10 +10,13 @@ export function useCards() {
 }
 
 export function useCard(id: string | undefined) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: queryKeys.card(id ?? ''),
     queryFn: () => fetchCard(id as string),
     enabled: !!id,
+    // La carta ya vino en la lista de la colección: se muestra al instante, sin spinner, mientras llega el detalle.
+    placeholderData: () => queryClient.getQueryData<Card[]>(queryKeys.cards)?.find((card) => card.id === id),
   });
 }
 

@@ -1,4 +1,4 @@
-import { accentVariants, pickPrice, tcgdexIdCandidates } from './tcgdex';
+import { accentVariants, pickPrice, searchCards, tcgdexIdCandidates } from './tcgdex';
 import { albumValue, cardOfTheDay } from '../screens/HomeScreen';
 import type { Card } from '../api/types';
 
@@ -76,5 +76,62 @@ describe('home', () => {
       cardOfTheDay(cards, new Date('2026-11-21T20:00:00Z')),
     );
     expect(cardOfTheDay([])).toBeNull();
+  });
+});
+
+describe('searchCards', () => {
+  const pikachu = { id: 'base1-58', localId: '58', name: 'Pikachu' };
+  const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as Response);
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    fetchMock = jest.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+  });
+
+  it('le pasa la señal de cancelación al fetch', async () => {
+    fetchMock.mockReturnValue(ok([pikachu]));
+    const controller = new AbortController();
+    await expect(searchCards({ name: 'pika' }, controller.signal)).resolves.toEqual([pikachu]);
+    expect(fetchMock.mock.calls[0][1]).toEqual({ signal: controller.signal });
+  });
+
+  it('sin resultados prueba con tildes y una variante que falla no tumba la búsqueda', async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('name=energ%C3%ADa')) return ok([{ id: 'sv1-3', localId: '3', name: 'Energía' }]);
+      if (url.includes('%C3%A9')) return Promise.reject(new Error('red caída')); // "énergia"
+      return ok([]);
+    });
+    await expect(searchCards({ name: 'energia' })).resolves.toEqual([{ id: 'sv1-3', localId: '3', name: 'Energía' }]);
+  });
+
+  it('cancelada mientras prueba tildes: falla (no devuelve [] que pisaría la búsqueda nueva)', async () => {
+    const controller = new AbortController();
+    fetchMock.mockImplementation((url: string) => {
+      if (!url.includes('%C3')) return ok([]); // la búsqueda sin tildes no encuentra nada
+      controller.abort(); // el usuario siguió escribiendo
+      return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    });
+    await expect(searchCards({ name: 'energia' }, controller.signal)).rejects.toThrow('Aborted');
+  });
+});
+
+describe('fetchSetsList', () => {
+  const sets = [{ id: 'sv01', name: 'Escarlata y Púrpura' }];
+
+  it('una sola descarga aunque la pidan muchas cartas a la vez, y reintenta si falló', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { fetchSetsList } = require('./tcgdex') as typeof import('./tcgdex');
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValueOnce({ ok: false, status: 503 })
+        .mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve(sets) });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      await expect(fetchSetsList()).rejects.toThrow('503');
+      const all = await Promise.all(Array.from({ length: 20 }, () => fetchSetsList()));
+      expect(all.every((list) => list === all[0])).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2); // el fallo + una sola descarga para las 20
+    });
   });
 });

@@ -15,7 +15,8 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { useSyncFavoritesWidget } from './src/hooks/useSyncFavoritesWidget';
 import { checkForUpdate } from './src/services/updates';
 
-const queryClient = new QueryClient();
+// 30s: cambiar de pantalla no vuelve a pedir /cards cada vez; las mutaciones ya invalidan lo que cambian.
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 
 function AppContent() {
   const { colors } = useTheme();

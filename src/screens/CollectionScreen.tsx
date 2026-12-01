@@ -72,7 +72,13 @@ export default function CollectionScreen() {
             ]}
           />
           {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={12} style={[styles.clearButton, { right: spacing.sm }]}>
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Borrar búsqueda"
+              style={[styles.clearButton, { right: spacing.sm }]}
+            >
               <Text style={{ ...type.body, color: colors.textSecondary }}>✕</Text>
             </Pressable>
           ) : null}
