@@ -119,7 +119,6 @@ export default function MemoryGameScreen() {
                   imageUri={cardThumb(tile.item)}
                   flipped={isMatched || open.includes(i)}
                   width={cardWidth}
-                  rarity={isMatched ? tile.item.rarity : null}
                 />
               </Pressable>
             );

@@ -39,7 +39,16 @@ import { cardArtwork, cardTitle } from './cardDisplay';
 export const WIDGET_NAME = 'FavoriteCard';
 const CACHE_KEY = 'favorite_cards_widget_cache_v1';
 const STATE_KEY = 'favorite_cards_widget_state_v1';
-const IMAGE_CACHE_PREFIX = 'favorite_widget_image_cache_v1:';
+const IMAGE_CACHE_PREFIX = 'favorite_widget_image_cache_v2:';
+/** Formato viejo: una sola fila por foto, ilegible si pasaba ~2 MB. Se borra al sincronizar. */
+const OLD_IMAGE_CACHE_PREFIX = 'favorite_widget_image_cache_v1:';
+/**
+ * Android no lee filas de SQLite (lo que hay debajo de AsyncStorage) de más de
+ * ~2 MB (CursorWindow). Una foto escaneada en base64 pasa eso: se guarda en pedazos.
+ */
+const IMAGE_CHUNK_CHARS = 1_000_000;
+/** Más pesada que esto no se guarda: se muestra desde la URL (más lento, pero nunca falla). */
+const MAX_CACHED_IMAGE_CHARS = 8_000_000;
 
 export interface FavoriteCardSummary {
   id: string;
@@ -57,12 +66,53 @@ interface WidgetState {
 
 const DEFAULT_STATE: WidgetState = { lastShownId: null, face: 'front' };
 
+/** Para el widget: el `high.png` de TCGdex pesa varias veces lo que `high.webp`, con la misma resolución. */
+export function widgetImageUrl(url: string | null): string | null {
+  return url?.replace(/\/high\.png$/, '/high.webp') ?? null;
+}
+
 function toSummary(card: Card): FavoriteCardSummary {
   return {
     id: card.id,
     pokemonName: cardTitle(card),
-    imageUrl: cardArtwork(card),
+    imageUrl: widgetImageUrl(cardArtwork(card)),
   };
+}
+
+const chunkCountKey = (url: string) => `${IMAGE_CACHE_PREFIX}${url}#n`;
+const chunkKey = (url: string, index: number) => `${IMAGE_CACHE_PREFIX}${url}#${index}`;
+
+/** Foto guardada (armada de sus pedazos); null si no está o le falta algún pedazo. */
+export async function readCachedImage(url: string): Promise<string | null> {
+  const count = Number(await AsyncStorage.getItem(chunkCountKey(url)));
+  if (!count) return null;
+  const keys = Array.from({ length: count }, (_, i) => chunkKey(url, i));
+  const stored = await AsyncStorage.getMany(keys);
+  const parts = keys.map((key) => stored[key]);
+  return parts.every((part) => typeof part === 'string') ? parts.join('') : null;
+}
+
+export async function cacheImage(url: string, dataUri: string): Promise<void> {
+  if (dataUri.length > MAX_CACHED_IMAGE_CHARS) return;
+  const entries: Record<string, string> = {};
+  for (let i = 0; i * IMAGE_CHUNK_CHARS < dataUri.length; i++) {
+    entries[chunkKey(url, i)] = dataUri.slice(i * IMAGE_CHUNK_CHARS, (i + 1) * IMAGE_CHUNK_CHARS);
+  }
+  await AsyncStorage.setMany(entries);
+  // El conteo va al final: nunca queda apuntando a pedazos que no se llegaron a guardar.
+  await AsyncStorage.setItem(chunkCountKey(url), String(Object.keys(entries).length));
+}
+
+/** Borra las fotos guardadas que ya no son de ninguna favorita, y todas las del formato viejo. */
+export async function pruneImageCache(keepUrls: string[]): Promise<void> {
+  const keep = new Set(keepUrls);
+  const stale = (await AsyncStorage.getAllKeys()).filter(
+    (key) =>
+      key.startsWith(OLD_IMAGE_CACHE_PREFIX) ||
+      (key.startsWith(IMAGE_CACHE_PREFIX) &&
+        !keep.has(key.slice(IMAGE_CACHE_PREFIX.length).replace(/#(n|\d+)$/, ''))),
+  );
+  if (stale.length) await AsyncStorage.removeMany(stale);
 }
 
 /** Elige una al azar entre `items`, evitando repetir `excludeId` si hay más de una opción. */
@@ -231,9 +281,8 @@ const BACK_IMAGE = require('../../assets/icons/card_reverse.png') as ImageWidget
  * — "le doy clic y cambia pero se tarda mucho".
  */
 async function resolveImageSource(url: string): Promise<ImageWidgetSource> {
-  const cacheKey = IMAGE_CACHE_PREFIX + url;
   try {
-    const cached = await AsyncStorage.getItem(cacheKey);
+    const cached = await readCachedImage(url);
     if (cached) return cached as ImageWidgetSource;
   } catch {
     // Sigue al fetch de todos modos.
@@ -249,10 +298,9 @@ async function resolveImageSource(url: string): Promise<ImageWidgetSource> {
       reader.readAsDataURL(blob);
     });
     try {
-      await AsyncStorage.setItem(cacheKey, dataUri);
+      await cacheImage(url, dataUri);
     } catch {
-      // AsyncStorage lleno o la imagen es muy grande — no es crítico, se
-      // vuelve a intentar cachear la próxima vez que se muestre esta carta.
+      // No es crítico: se vuelve a intentar la próxima vez que se muestre esta carta.
     }
     return dataUri as ImageWidgetSource;
   } catch {
@@ -311,12 +359,26 @@ async function advanceAndRender(favorites: FavoriteCardSummary[], info: WidgetIn
 /** Se llama cada vez que la app tiene datos frescos de la colección (ver hooks/useSyncFavoritesWidget.ts). */
 export async function syncFavoritesWidget(cards: Card[]): Promise<void> {
   const favorites = cards.filter((c) => c.favoritedBy.length > 0).map(toSummary);
+  const serialized = JSON.stringify(favorites);
+
+  let previous: string | null = null;
+  try {
+    previous = await AsyncStorage.getItem(CACHE_KEY);
+  } catch {
+    // Sin lo anterior, se sincroniza igual.
+  }
+  // Mismas favoritas que la última vez: el widget ya está al día. La colección
+  // se vuelve a pedir seguido y redibujar implica leer la foto (varios MB).
+  if (previous === serialized) return;
 
   try {
-    await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(favorites));
+    await AsyncStorage.setItem(CACHE_KEY, serialized);
   } catch {
     // Persistir es best-effort — si falla, el widget se queda con lo último que sí guardó.
   }
+  await pruneImageCache(favorites.flatMap((f) => (f.imageUrl ? [f.imageUrl] : []))).catch(() => {
+    // Best-effort: lo peor es que queden fotos viejas ocupando lugar hasta la próxima.
+  });
 
   // No voltea nada acá — abrir la app o (des)favoritar una carta no debería
   // hacer que la carta del widget cambie sola; eso solo pasa al tocarla o

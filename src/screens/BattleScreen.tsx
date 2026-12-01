@@ -23,7 +23,6 @@ interface Drawn {
   attackName: string;
   damage: number;
   hp: number;
-  rarity: string | null;
 }
 
 const SIDES: TrainerRole[] = ['DAD', 'KID'];
@@ -60,7 +59,7 @@ export default function BattleScreen() {
       const detail = await queryClient.fetchQuery(cardTcgQuery(card)).catch(() => null);
       const attack = strongestAttack(detail?.attacks ?? card.attacks ?? undefined);
       const hp = detail?.hp ?? card.hp ?? 0;
-      pick = { card, attackName: attack?.name ?? 'Placaje', damage: attack?.damage ?? 0, hp, rarity: detail?.rarity ?? card.rarity };
+      pick = { card, attackName: attack?.name ?? 'Placaje', damage: attack?.damage ?? 0, hp };
       if (pick.damage > 0) break;
     }
     if (pick) {
@@ -135,7 +134,6 @@ export default function BattleScreen() {
                   imageUri={mine ? cardArtwork(mine.card) : null}
                   flipped={!!mine}
                   width={cardWidth}
-                  rarity={mine?.rarity}
                 />
                 {mine ? (
                   <View style={styles.stats}>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../theme/ThemeContext';
-import { useCard, useCardPrice, useCardTcg } from '../hooks/queries/useCards';
+import { useCard, useCardPrice } from '../hooks/queries/useCards';
 import { cardArtwork, cardTitle } from '../services/cardDisplay';
 import { formatPrice } from '../services/tcgdex';
 import { buzz } from '../services/haptics';
@@ -25,7 +25,6 @@ export default function CardRevealScreen({ route, navigation }: Props) {
   const { spacing, type, fontFamily } = useTheme();
   const card = useCard(cardId).data;
   const price = useCardPrice(card).data;
-  const tcg = useCardTcg(card).data;
   const [flipped, setFlipped] = useState(false);
 
   const close = () => navigation.navigate('Main', { screen: 'Inicio' });
@@ -50,7 +49,6 @@ export default function CardRevealScreen({ route, navigation }: Props) {
         imageUri={card ? cardArtwork(card) : null}
         flipped={flipped && !!card}
         width={220}
-        rarity={tcg?.rarity ?? card?.rarity}
       />
       <View style={[styles.center, flipped ? null : styles.hidden, { gap: spacing.xxs }]}>
         {card ? (
