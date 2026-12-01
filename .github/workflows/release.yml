@@ -30,6 +30,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: pnpm install --frozen-lockfile
+      # No publicar un APK con las pruebas rotas.
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm test --ci
       - name: Versión de la app desde el tag
         run: |
           printf "export const APP_VERSION: string | null = '%s';\n" "${GITHUB_REF_NAME#v}" > src/appVersion.ts
