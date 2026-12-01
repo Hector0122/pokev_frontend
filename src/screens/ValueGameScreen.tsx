@@ -2,12 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { BounceIn, FadeInDown } from 'react-native-reanimated';
-import { useQueries } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
-import { cardPriceQuery, useCards } from '../hooks/queries/useCards';
+import { useCards } from '../hooks/queries/useCards';
 import { useRecord } from '../hooks/useRecord';
 import { cardArtwork, cardTitle } from '../services/cardDisplay';
-import { formatPrice, type CardPrice } from '../services/tcgdex';
+import { formatPrice, storedPrice, type CardPrice } from '../services/tcgdex';
 import { pickValuePair } from '../services/games';
 import { buzz } from '../services/haptics';
 import { playSfx } from '../services/sound';
@@ -25,14 +24,17 @@ export default function ValueGameScreen() {
   const { colors, spacing, radius, type, fontFamily, elevation } = useTheme();
   const cardsQuery = useCards();
   const all = useMemo(() => cardsQuery.data ?? [], [cardsQuery.data]);
-  const priceQueries = useQueries({ queries: all.map((card) => cardPriceQuery(card)) });
-  const loading = cardsQuery.isLoading || priceQueries.some((q) => q.isLoading);
+  const loading = cardsQuery.isLoading;
 
-  // Solo USD, para comparar peras con peras.
-  const priced: Priced[] = all.flatMap((card, i) => {
-    const price = priceQueries[i]?.data;
-    return price?.currency === 'USD' ? [{ card, price, amount: price.amount }] : [];
-  });
+  // Precio guardado por el backend; solo USD, para comparar peras con peras.
+  const priced: Priced[] = useMemo(
+    () =>
+      all.flatMap((card) => {
+        const price = storedPrice(card);
+        return price?.currency === 'USD' ? [{ card, price, amount: price.amount }] : [];
+      }),
+    [all],
+  );
 
   const [pair, setPair] = useState<[Priced, Priced] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);

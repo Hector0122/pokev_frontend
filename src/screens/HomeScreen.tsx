@@ -2,11 +2,10 @@ import React, { useMemo } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useQueries } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
-import { cardPriceQuery, useCardStats, useCards } from '../hooks/queries/useCards';
+import { useCardStats, useCards } from '../hooks/queries/useCards';
 import { cardThumb, cardTitle } from '../services/cardDisplay';
-import { formatPrice, type CardPrice } from '../services/tcgdex';
+import { formatPrice, storedPrice, type CardPrice } from '../services/tcgdex';
 import AppIcon from '../components/AppIcon';
 import AddCardFab from '../components/AddCardFab';
 import type { Card } from '../api/types';
@@ -53,13 +52,9 @@ export default function HomeScreen() {
   const stats = statsQuery.data;
   const cards = useMemo(() => cardsQuery.data ?? [], [cardsQuery.data]);
 
-  // shortcut: un request a TCGdex por carta (cacheado 12 h); con miles de cartas convendría guardar el precio en el backend.
-  const priceQueries = useQueries({ queries: cards.map((card) => cardPriceQuery(card)) });
-  const pricesLoading = priceQueries.some((q) => q.isLoading);
-  const { totalUsd, top } = albumValue(
-    cards,
-    priceQueries.map((q) => q.data),
-  );
+  // El precio viene guardado en cada carta (lo mantiene el backend): cero requests a TCGdex al abrir la app.
+  const pricesLoading = cards.some((card) => card.marketPriceAt === null);
+  const { totalUsd, top } = useMemo(() => albumValue(cards, cards.map(storedPrice)), [cards]);
 
   const today = cardOfTheDay(cards);
   const recent = cards.slice(0, 8); // el backend ya las devuelve por createdAt desc

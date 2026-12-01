@@ -39,6 +39,16 @@ export interface CardPrice {
   currency: 'USD' | 'EUR';
 }
 
+/** Precio que guardó el backend para la carta (sin pedir nada a TCGdex). */
+export function storedPrice(card: {
+  marketPrice?: number | null;
+  marketPriceCurrency?: 'USD' | 'EUR' | null;
+}): CardPrice | null {
+  return card.marketPrice != null && card.marketPriceCurrency
+    ? { amount: card.marketPrice, currency: card.marketPriceCurrency }
+    : null;
+}
+
 export interface TcgCardDetail extends TcgCardSummary {
   /** "Pokémon" | "Entrenador" | "Energía" */
   category?: string;

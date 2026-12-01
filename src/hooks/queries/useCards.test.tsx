@@ -2,9 +2,10 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useCard } from './useCards';
+import { pendingPricesInterval, useCard } from './useCards';
 import { queryKeys } from './queryKeys';
 import { fetchCard } from '../../api/cards';
+import type { Card } from '../../api/types';
 
 jest.mock('../../api/cards', () => ({ ...jest.requireActual('../../api/cards'), fetchCard: jest.fn() }));
 
@@ -40,4 +41,16 @@ it('abrir una carta que ya está en la colección la muestra al instante y luego
 
   act(() => screen.unmount());
   client.clear(); // sin esto el timer de limpieza de la caché deja a Jest colgado
+});
+
+describe('pendingPricesInterval', () => {
+  const card = (marketPriceAt: string | null | undefined) => ({ marketPriceAt }) as Card;
+
+  it('vuelve a preguntar solo mientras haya precios sin consultar, y con tope', () => {
+    expect(pendingPricesInterval([card('2026-12-01'), card(null)], 1)).toBe(5000);
+    expect(pendingPricesInterval([card(null)], 20)).toBe(false); // tope: TCGdex caído
+    expect(pendingPricesInterval([card('2026-12-01')], 1)).toBe(false);
+    expect(pendingPricesInterval([card(undefined)], 1)).toBe(false); // backend viejo: no sondear
+    expect(pendingPricesInterval(undefined, 0)).toBe(false);
+  });
 });

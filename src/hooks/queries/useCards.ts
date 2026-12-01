@@ -5,8 +5,21 @@ import { fetchOwnedCardDetail, pickPrice, type TcgCardDetail } from '../../servi
 import { queryKeys } from './queryKeys';
 
 /** "Mi colección" (§5) — exclusivamente cartas que realmente poseen. */
+/**
+ * El backend consulta en segundo plano los precios que faltan: se vuelve a
+ * pedir la colección cada 5 s mientras haya cartas sin consultar, con tope de
+ * 20 respuestas (si TCGdex está caído no queda preguntando para siempre).
+ */
+export function pendingPricesInterval(cards: Card[] | undefined, updates: number): number | false {
+  return cards?.some((card) => card.marketPriceAt === null) && updates < 20 ? 5000 : false;
+}
+
 export function useCards() {
-  return useQuery({ queryKey: queryKeys.cards, queryFn: fetchCards });
+  return useQuery({
+    queryKey: queryKeys.cards,
+    queryFn: fetchCards,
+    refetchInterval: (query) => pendingPricesInterval(query.state.data, query.state.dataUpdateCount),
+  });
 }
 
 export function useCard(id: string | undefined) {

@@ -1,4 +1,4 @@
-import { accentVariants, pickPrice, searchCards, tcgdexIdCandidates } from './tcgdex';
+import { accentVariants, pickPrice, searchCards, storedPrice, tcgdexIdCandidates } from './tcgdex';
 import { albumValue, cardOfTheDay } from '../screens/HomeScreen';
 import type { Card } from '../api/types';
 
@@ -133,5 +133,14 @@ describe('fetchSetsList', () => {
       expect(all.every((list) => list === all[0])).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(2); // el fallo + una sola descarga para las 20
     });
+  });
+});
+
+describe('storedPrice', () => {
+  it('arma el precio guardado por el backend; sin precio o backend viejo → null', () => {
+    expect(storedPrice({ marketPrice: 3.5, marketPriceCurrency: 'EUR' })).toEqual({ amount: 3.5, currency: 'EUR' });
+    expect(storedPrice({ marketPrice: 0, marketPriceCurrency: 'USD' })).toEqual({ amount: 0, currency: 'USD' });
+    expect(storedPrice({ marketPrice: null, marketPriceCurrency: null })).toBeNull();
+    expect(storedPrice({})).toBeNull(); // backend sin la migración todavía
   });
 });

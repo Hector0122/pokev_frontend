@@ -66,6 +66,14 @@ export interface Card {
   acquiredWithId: string | null;
   memory: string | null;
   isFirstCard: boolean;
+  /**
+   * Precio de mercado de TCGdex que guarda el backend (CardPricesService).
+   * `marketPriceAt` null = todavía no se consultó. Opcionales: un backend
+   * viejo no los manda.
+   */
+  marketPrice?: number | null;
+  marketPriceCurrency?: 'USD' | 'EUR' | null;
+  marketPriceAt?: string | null;
   createdAt: string;
   updatedAt: string;
   pokemon: Pokemon | null;
