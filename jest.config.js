@@ -18,6 +18,7 @@ const modulesToTransform = [
 
 module.exports = {
   preset: '@react-native/jest-preset',
-  transformIgnorePatterns: [`node_modules/(?!(${modulesToTransform})/)`],
+  // pnpm guarda los paquetes en node_modules/.pnpm/<pkg@ver>/node_modules/<pkg>: también hay que dejarlos pasar ahí.
+  transformIgnorePatterns: [`node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?(${modulesToTransform})/)`],
   setupFiles: ['react-native-gesture-handler/jestSetup', './jest.setup.js'],
 };
