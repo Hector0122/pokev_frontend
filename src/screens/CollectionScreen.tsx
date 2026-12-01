@@ -1,5 +1,5 @@
-import React from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
@@ -9,13 +9,30 @@ import EmptyState from '../components/EmptyState';
 import AppIcon from '../components/AppIcon';
 import AddCardFab from '../components/AddCardFab';
 import QueryState from '../components/QueryState';
+import { filterCollection } from '../services/cardDisplay';
+import type { Card } from '../api/types';
 import type { MainTabNavigationProp } from '../navigation/types';
 
 /** "Mi colección" (§5) — exclusivamente las cartas que realmente tenemos. */
 export default function CollectionScreen() {
-  const { colors, spacing, type, fontFamily } = useTheme();
+  const { colors, spacing, radius, type, fontFamily } = useTheme();
   const navigation = useNavigation<MainTabNavigationProp<'Coleccion'>>();
   const cardsQuery = useCards();
+
+  // Buscador local: la colección ya está en memoria, filtrar no toca la red.
+  // useDeferredValue deja que el input responda primero y la grilla se actualice después.
+  const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
+  const allCards = cardsQuery.data;
+  const visibleCards = useMemo(() => filterCollection(allCards ?? [], deferredQuery), [allCards, deferredQuery]);
+  const hasCards = !!allCards && allCards.length > 0;
+
+  const renderItem = useCallback(
+    ({ item }: { item: Card }) => (
+      <CardTile card={item} onPress={() => navigation.navigate('CardDetail', { cardId: item.id })} />
+    ),
+    [navigation],
+  );
 
   return (
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
@@ -31,17 +48,55 @@ export default function CollectionScreen() {
         </View>
       </View>
 
+      {hasCards ? (
+        <View style={[styles.searchBox, { marginHorizontal: spacing.lg, gap: spacing.xs }]}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={`Buscar en mis ${allCards.length} cartas…`}
+            placeholderTextColor={colors.textMuted}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="never"
+            style={[
+              styles.searchInput,
+              {
+                ...type.body,
+                color: colors.text,
+                backgroundColor: colors.inputBg,
+                borderColor: colors.border,
+                borderRadius: radius.sm,
+                paddingHorizontal: spacing.sm,
+              },
+            ]}
+          />
+          {query ? (
+            <Pressable onPress={() => setQuery('')} hitSlop={12} style={[styles.clearButton, { right: spacing.sm }]}>
+              <Text style={{ ...type.body, color: colors.textSecondary }}>✕</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
       <QueryState isLoading={cardsQuery.isLoading} error={cardsQuery.error} onRetry={() => cardsQuery.refetch()}>
-        {cardsQuery.data && cardsQuery.data.length > 0 ? (
+        {hasCards ? (
           <FlatList
-            data={cardsQuery.data}
+            data={visibleCards}
             keyExtractor={(card) => card.id}
             numColumns={3}
             columnWrapperStyle={{ gap: spacing.sm }}
             contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.huge }}
-            renderItem={({ item }) => (
-              <CardTile card={item} onPress={() => navigation.navigate('CardDetail', { cardId: item.id })} />
-            )}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            renderItem={renderItem}
+            ListEmptyComponent={
+              <EmptyState
+                icon={<AppIcon name="psyduck" size={72} />}
+                title={`No tenemos cartas de "${deferredQuery.trim()}"`}
+                description="Probá con otro nombre, expansión o número."
+              />
+            }
           />
         ) : (
           <EmptyState
@@ -60,4 +115,7 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerEmoji: { fontSize: 28 },
+  searchBox: { justifyContent: 'center' },
+  searchInput: { borderWidth: 1, paddingVertical: 10, paddingRight: 36 },
+  clearButton: { position: 'absolute' },
 });

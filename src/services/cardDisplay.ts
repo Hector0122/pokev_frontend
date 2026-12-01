@@ -31,3 +31,23 @@ export function ownedMatcher(
 export function categoryIcon(category: string | null | undefined): string {
   return category === 'Energía' ? '⚡' : '🎒';
 }
+
+/**
+ * Filtro del buscador de "Mi colección": cada palabra tiene que aparecer en
+ * algún campo (nombre, expansión, número, rareza, tipo), sin importar acentos
+ * ni mayúsculas — "pika 25" encuentra a Pikachu #25.
+ */
+export function filterCollection<
+  T extends Pick<Card, 'pokemon' | 'name' | 'setName' | 'cardNumber' | 'rarity' | 'cardType'>,
+>(cards: T[], query: string): T[] {
+  const words = normalizeForSearch(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return cards;
+  return cards.filter((card) => {
+    const haystack = normalizeForSearch(
+      [cardTitle(card), card.name, card.setName, card.cardNumber, card.rarity, card.cardType]
+        .filter(Boolean)
+        .join(' '),
+    );
+    return words.every((word) => haystack.includes(word));
+  });
+}
