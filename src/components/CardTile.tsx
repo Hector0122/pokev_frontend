@@ -4,7 +4,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { typeInfo } from '../services/pokemonTypes';
 import { cardThumb, cardTitle, categoryIcon } from '../services/cardDisplay';
 import { useCardTcg } from '../hooks/queries/useCards';
-import RareShine, { shineKind } from './RareShine';
+import { getHoloKind } from './ImageViewerModal';
 import type { Card } from '../api/types';
 
 const GOLD = '#E8B923';
@@ -28,7 +28,7 @@ export default function CardTile({ card, onPress }: Props) {
   // Rareza y acabados reales de TCGdex (mismo request cacheado que el precio); si no, la rareza guardada.
   const tcg = useCardTcg(card).data;
   const rarity = tcg?.rarity ?? card.rarity;
-  const kind = shineKind(rarity, tcg?.variants?.holo, tcg?.variants?.reverse);
+  const kind = getHoloKind(rarity, tcg?.variants?.holo, tcg?.variants?.reverse);
   const isTopTier = kind === 'rainbow' || kind === 'fullart';
 
   return (
@@ -51,7 +51,6 @@ export default function CardTile({ card, onPress }: Props) {
         ) : (
           <Text style={styles.artworkIcon}>{info.icon}</Text>
         )}
-        <RareShine rarity={rarity} holo={tcg?.variants?.holo} reverse={tcg?.variants?.reverse} />
         {isFavorite ? (
           <Text style={[styles.favoriteBadge, { top: spacing.xxs, right: spacing.xxs }]}>❤️</Text>
         ) : null}

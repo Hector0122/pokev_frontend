@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import RareShine from './RareShine';
 
 const CARD_RATIO = 3.5 / 2.5; // alto/ancho de una carta TCG real
 
@@ -13,12 +12,10 @@ export default function FlipCard({
   imageUri,
   flipped,
   width,
-  rarity,
 }: {
   imageUri: string | null;
   flipped: boolean;
   width: number;
-  rarity?: string | null;
 }) {
   const turn = useSharedValue(0);
   useEffect(() => {
@@ -42,7 +39,6 @@ export default function FlipCard({
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, styles.face, frontStyle]}>
         {imageUri ? <Image source={{ uri: imageUri }} style={size} resizeMode="contain" /> : null}
-        {flipped ? <RareShine rarity={rarity} /> : null}
       </Animated.View>
     </View>
   );
