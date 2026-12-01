@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -14,12 +14,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
+import { MIN_SEARCH_LENGTH, useTcgSearch } from '../hooks/queries/useTcgSearch';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { normalizeForSearch } from '../services/pokeapi';
 import {
   cardImageUrl,
   fetchCardDetail,
   getSetsMap,
-  searchCards,
   setIdFromCardId,
   type TcgCardDetail,
   type TcgCardSummary,
@@ -47,6 +48,8 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 const CARD_TILE_WIDTH = 104;
+const SEARCH_DEBOUNCE_MS = 300;
+const EMPTY_RESULTS: TcgCardSummary[] = [];
 
 /**
  * Buscador de cartas (§7) — buscar un Pokémon y ver TODAS las cartas
@@ -61,9 +64,6 @@ export default function SearchScreen() {
   const { width: windowWidth } = useWindowDimensions();
 
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<TcgCardSummary[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
   const [setsMap, setSetsMap] = useState<Map<string, TcgSet>>(new Map());
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -76,8 +76,6 @@ export default function SearchScreen() {
   const [setPickerOpen, setSetPickerOpen] = useState(false);
   const [setPickerQuery, setSetPickerQuery] = useState('');
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   useEffect(() => {
     getSetsMap()
       .then(setSetsMap)
@@ -86,33 +84,15 @@ export default function SearchScreen() {
       });
   }, []);
 
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    const trimmed = query.trim();
-    if (trimmed.length < 2 && !selectedSetId) {
-      setResults([]);
-      setSearchError(null);
-      return;
-    }
-    debounceRef.current = setTimeout(async () => {
-      setIsSearching(true);
-      setSearchError(null);
-      try {
-        const found = await searchCards({
-          name: trimmed.length >= 2 ? trimmed : undefined,
-          setId: selectedSetId ?? undefined,
-        });
-        setResults(found);
-      } catch {
-        setSearchError('No pudimos buscar cartas. Revisá tu conexión.');
-      } finally {
-        setIsSearching(false);
-      }
-    }, 400);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [query, selectedSetId]);
+  // Escribir solo actualiza `query` (barato); la búsqueda usa el valor ya asentado.
+  const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
+  const search = useTcgSearch(debouncedQuery, selectedSetId);
+  const trimmedQuery = debouncedQuery.trim();
+  const hasSearch = trimmedQuery.length >= MIN_SEARCH_LENGTH || !!selectedSetId;
+  // Si se borró la búsqueda, `keepPreviousData` seguiría mostrando lo anterior: lo vaciamos a mano.
+  const results = hasSearch ? search.data ?? EMPTY_RESULTS : EMPTY_RESULTS;
+  const isSearching = hasSearch && search.isFetching;
+  const searchError = hasSearch && search.isError ? 'No pudimos buscar cartas. Revisá tu conexión.' : null;
 
   const groups = useMemo<SetGroup[]>(() => {
     const bySet = new Map<string, TcgCardSummary[]>();
@@ -146,7 +126,8 @@ export default function SearchScreen() {
   // Heurística "ya la tenés" — ver ownedMatcher (compartida con Expansiones).
   const isOwned = useMemo(() => ownedMatcher(ownedCardsQuery.data ?? []), [ownedCardsQuery.data]);
 
-  async function openCard(card: TcgCardSummary) {
+  // useCallback: la lista memoizada no se vuelve a dibujar por cada letra que se escribe.
+  const openCard = useCallback(async (card: TcgCardSummary) => {
     setSelectedId(card.id);
     setSelectedDetail(null);
     setDetailError(null);
@@ -159,7 +140,7 @@ export default function SearchScreen() {
     } finally {
       setDetailLoading(false);
     }
-  }
+  }, []);
 
   const setsList = useMemo(
     () => Array.from(setsMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
@@ -171,7 +152,6 @@ export default function SearchScreen() {
     return setsList.filter((set) => normalizeForSearch(set.name).includes(normalizedQuery));
   }, [setsList, setPickerQuery]);
   const selectedSetName = selectedSetId ? setsMap.get(selectedSetId)?.name ?? selectedSetId : 'Todas las expansiones';
-  const hasSearch = query.trim().length >= 2 || !!selectedSetId;
 
   function closeDetail() {
     setSelectedId(null);
@@ -200,7 +180,11 @@ export default function SearchScreen() {
   return (
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <View style={{ padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md }}>
-        <Text style={{ ...type.display, fontFamily: fontFamily.display, color: colors.text }}>Buscador</Text>
+        <View style={styles.titleRow}>
+          <Text style={{ ...type.display, fontFamily: fontFamily.display, color: colors.text }}>Buscador</Text>
+          {/* Spinner al lado del título: avisa que está buscando sin empujar la lista hacia abajo. */}
+          {isSearching ? <LoadingSpinner size={28} /> : null}
+        </View>
         <TextField
           label="¿Qué Pokémon buscamos?"
           value={query}
@@ -227,55 +211,21 @@ export default function SearchScreen() {
         </Pressable>
       </View>
 
-      {isSearching ? (
-        <View style={[styles.centered, { marginTop: spacing.md }]}>
-          <LoadingSpinner size={32} />
-        </View>
-      ) : null}
       {searchError ? (
         <Text style={{ ...type.bodySm, color: colors.danger, paddingHorizontal: spacing.lg }}>{searchError}</Text>
       ) : null}
 
-      {!isSearching && hasSearch && results.length === 0 && !searchError ? (
+      {!isSearching && hasSearch && !search.isPlaceholderData && results.length === 0 && !searchError ? (
         <View style={[styles.emptyState, { padding: spacing.xxl, gap: spacing.sm }]}>
           <AppIcon name="psyduck" size={72} />
           <Text style={[styles.textCenter, { ...type.h1, color: colors.text }]}>
-            {query.trim().length >= 2
-              ? `No encontramos cartas de "${query.trim()}"`
+            {trimmedQuery.length >= MIN_SEARCH_LENGTH
+              ? `No encontramos cartas de "${trimmedQuery}"`
               : `No encontramos cartas de ${selectedSetName}`}
           </Text>
         </View>
       ) : (
-        <SectionList
-          style={styles.flex1}
-          sections={sections}
-          keyExtractor={(row, index) => row[0]?.id ?? `row-${index}`}
-          stickySectionHeadersEnabled={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            sections.length === 0 ? styles.justifyCenter : styles.justifyStart,
-            { padding: spacing.lg, paddingBottom: spacing.huge },
-          ]}
-          renderSectionHeader={({ section }) => (
-            <Text style={{ ...type.h2, color: colors.text, marginBottom: spacing.sm }}>{section.title}</Text>
-          )}
-          renderItem={({ item: row }) => (
-            <View style={[styles.setRow, { gap: spacing.sm, marginBottom: spacing.sm }]}>
-              {row.map((card) => (
-                <SearchCardTile key={card.id} card={card} owned={isOwned(card)} onPress={() => openCard(card)} />
-              ))}
-            </View>
-          )}
-          ListFooterComponent={<View style={{ height: spacing.lg }} />}
-          ListEmptyComponent={
-            <View style={[styles.centered, { gap: spacing.sm }]}>
-              <AppIcon name="ditto" size={96} />
-              <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
-                Escribí el nombre de un Pokémon o elegí una expansión para ver sus cartas.
-              </Text>
-            </View>
-          }
-        />
+        <SearchResultsList sections={sections} isOwned={isOwned} onOpenCard={openCard} />
       )}
 
       <Modal visible={!!selectedId} transparent animationType="fade" onRequestClose={closeDetail}>
@@ -398,11 +348,91 @@ export default function SearchScreen() {
   );
 }
 
-function SearchCardTile({ card, owned, onPress }: { card: TcgCardSummary; owned: boolean; onPress: () => void }) {
+interface ResultsSection {
+  key: string;
+  title: string;
+  data: TcgCardSummary[][];
+}
+
+/**
+ * Grilla de resultados, memoizada: mientras se escribe, la pantalla re-renderiza
+ * por cada letra pero esta lista solo cuando cambian los resultados.
+ */
+const SearchResultsList = memo(function SearchResultsListInner({
+  sections,
+  isOwned,
+  onOpenCard,
+}: {
+  sections: ResultsSection[];
+  isOwned: (card: TcgCardSummary) => boolean;
+  onOpenCard: (card: TcgCardSummary) => void;
+}) {
+  const { colors, spacing, type } = useTheme();
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: ResultsSection }) => (
+      <Text style={{ ...type.h2, color: colors.text, marginBottom: spacing.sm }}>{section.title}</Text>
+    ),
+    [type.h2, colors.text, spacing.sm],
+  );
+
+  const renderItem = useCallback(
+    ({ item: row }: { item: TcgCardSummary[] }) => (
+      <View style={[styles.setRow, { gap: spacing.sm, marginBottom: spacing.sm }]}>
+        {row.map((card) => (
+          <SearchCardTile key={card.id} card={card} owned={isOwned(card)} onPress={onOpenCard} />
+        ))}
+      </View>
+    ),
+    [spacing.sm, isOwned, onOpenCard],
+  );
+
+  return (
+    <SectionList
+      style={styles.flex1}
+      sections={sections}
+      keyExtractor={(row, index) => row[0]?.id ?? `row-${index}`}
+      stickySectionHeadersEnabled={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      initialNumToRender={6}
+      maxToRenderPerBatch={6}
+      windowSize={7}
+      removeClippedSubviews
+      contentContainerStyle={[
+        styles.scrollContent,
+        sections.length === 0 ? styles.justifyCenter : styles.justifyStart,
+        { padding: spacing.lg, paddingBottom: spacing.huge },
+      ]}
+      renderSectionHeader={renderSectionHeader}
+      renderItem={renderItem}
+      ListFooterComponent={<View style={{ height: spacing.lg }} />}
+      ListEmptyComponent={
+        <View style={[styles.centered, { gap: spacing.sm }]}>
+          <AppIcon name="ditto" size={96} />
+          <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
+            Escribí al menos {MIN_SEARCH_LENGTH} letras del nombre de un Pokémon o elegí una expansión para ver sus
+            cartas.
+          </Text>
+        </View>
+      }
+    />
+  );
+});
+
+const SearchCardTile = memo(function SearchCardTileInner({
+  card,
+  owned,
+  onPress,
+}: {
+  card: TcgCardSummary;
+  owned: boolean;
+  onPress: (card: TcgCardSummary) => void;
+}) {
   const { colors, spacing, radius, type } = useTheme();
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPress(card)}
       style={[
         styles.cardTile,
         {
@@ -455,7 +485,7 @@ function SearchCardTile({ card, owned, onPress }: { card: TcgCardSummary; owned:
       <Text style={{ ...type.caption, color: colors.textSecondary }}>#{card.localId}</Text>
     </Pressable>
   );
-}
+});
 
 function SetPickerRow({
   name,
@@ -496,6 +526,7 @@ function SetPickerRow({
 
 const styles = StyleSheet.create({
   flex1: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   centered: { alignItems: 'center' },
   centerBoth: { alignItems: 'center', justifyContent: 'center' },
   textCenter: { textAlign: 'center' },

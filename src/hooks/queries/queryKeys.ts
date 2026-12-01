@@ -10,4 +10,6 @@ export const queryKeys = {
   discoveredPokemon: ['pokemon'] as const,
   pokemon: (id: number) => ['pokemon', id] as const,
   achievements: ['achievements'] as const,
+  /** Búsquedas del catálogo TCGdex (Buscador) — cacheadas por nombre + expansión. */
+  tcgSearch: (name: string, setId: string) => ['tcgSearch', name, setId] as const,
 };

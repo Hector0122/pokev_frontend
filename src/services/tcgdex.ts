@@ -81,7 +81,11 @@ export interface SearchCardsParams {
  * incluidas, ~300 cartas) — antes estaba en 60 y cortaba sets grandes
  * (p.ej. Heroes Ascendentes, 295 cartas) sin avisar.
  */
-export async function searchCards({ name, setId }: SearchCardsParams, limit = 500): Promise<TcgCardSummary[]> {
+export async function searchCards(
+  { name, setId }: SearchCardsParams,
+  signal?: AbortSignal,
+  limit = 500,
+): Promise<TcgCardSummary[]> {
   const trimmedName = name?.trim();
   if (!trimmedName && !setId) return [];
 
@@ -89,7 +93,7 @@ export async function searchCards({ name, setId }: SearchCardsParams, limit = 50
   if (trimmedName) params.set('name', trimmedName);
   if (setId) params.set('set.id', `eq:${setId}`);
 
-  let results = await fetchCardList(params);
+  let results = await fetchCardList(params, signal);
   // TCGdex distingue acentos ("Energia" → 0, "Energía" → 387) y un niño no
   // los escribe: si no hubo nada, probamos con una tilde en cada vocal.
   if (results.length === 0 && trimmedName) {
@@ -97,7 +101,11 @@ export async function searchCards({ name, setId }: SearchCardsParams, limit = 50
       accentVariants(trimmedName).map((variant) => {
         const variantParams = new URLSearchParams(params);
         variantParams.set('name', variant);
-        return fetchCardList(variantParams).catch(() => [] as TcgCardSummary[]);
+        return fetchCardList(variantParams, signal).catch((error) => {
+          // Una búsqueda cancelada (el usuario siguió escribiendo) tiene que cortar todo, no devolver [].
+          if (signal?.aborted) throw error;
+          return [] as TcgCardSummary[];
+        });
       }),
     );
     const seen = new Set<string>();
@@ -110,8 +118,8 @@ export async function searchCards({ name, setId }: SearchCardsParams, limit = 50
   return results.slice(0, limit);
 }
 
-async function fetchCardList(params: URLSearchParams): Promise<TcgCardSummary[]> {
-  const response = await fetch(`${BASE_URL}/cards?${params.toString()}`);
+async function fetchCardList(params: URLSearchParams, signal?: AbortSignal): Promise<TcgCardSummary[]> {
+  const response = await fetch(`${BASE_URL}/cards?${params.toString()}`, { signal });
   if (!response.ok) {
     throw new Error(`TCGdex respondió ${response.status} al buscar cartas`);
   }
