@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { BounceIn, LinearTransition } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
+import * as tokens from '../theme/tokens';
 import { useCards } from '../hooks/queries/useCards';
 import { useRecord } from '../hooks/useRecord';
 import { isPuzzleSolved, scramblePuzzle, shuffle, swapPieces } from '../services/games';
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', justifyContent: 'center' },
   top: { alignItems: 'flex-start' },
-  chip: { borderWidth: 2, paddingHorizontal: 16, paddingVertical: 8 },
+  chip: { borderWidth: 2, paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.xs },
   board: { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden', backgroundColor: '#0002' },
   piece: { overflow: 'hidden' },
   edge: { borderWidth: 1, borderColor: '#FFFFFFAA' },

@@ -10,6 +10,7 @@ import Animated, {
   type EntryExitAnimationFunction,
 } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
+import * as tokens from '../theme/tokens';
 import { useDiscoveredPokemon } from '../hooks/queries/usePokemon';
 import { useRecord } from '../hooks/useRecord';
 import { catchPoints, pickHole, popDuration } from '../services/games';
@@ -322,7 +323,7 @@ const styles = StyleSheet.create({
   glow: { position: 'absolute', backgroundColor: GOLD, opacity: 0.85 },
   sparkle: { position: 'absolute', top: 2, right: 6, fontSize: 22 },
   points: { position: 'absolute', top: 0, color: GOLD, fontSize: 24, fontWeight: '900' },
-  overlay: { backgroundColor: '#000000AA', padding: 24 },
+  overlay: { backgroundColor: '#000000AA', padding: tokens.spacing.xl },
   overlayText: { color: WHITE },
   countdown: { fontSize: 96, color: WHITE, fontWeight: '900' },
   record: { color: GOLD },

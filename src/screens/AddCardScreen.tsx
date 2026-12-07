@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
+import { radius } from '../theme/tokens';
 import { useTrainers } from '../hooks/queries/useTrainers';
 import { useDiscoveredPokemon, useEnrichPokemon } from '../hooks/queries/usePokemon';
 import { useCreateCard } from '../hooks/queries/useCards';
@@ -382,8 +383,8 @@ const styles = StyleSheet.create({
   backArrow: { fontSize: 24 },
   capitalize: { textTransform: 'capitalize' },
   bold: { fontWeight: '600' },
-  chip: { borderRadius: 999, borderWidth: 1 },
-  speciesTile: { flex: 1, alignItems: 'center', borderRadius: 14, borderWidth: 1 },
+  chip: { borderRadius: radius.pill, borderWidth: 1 },
+  speciesTile: { flex: 1, alignItems: 'center', borderRadius: radius.md, borderWidth: 1 },
   speciesImage: { width: 64, height: 64 },
   selectedImage: { width: 72, height: 72 },
   previewImage: { width: 140, height: 196, alignSelf: 'center', borderRadius: 8 },
