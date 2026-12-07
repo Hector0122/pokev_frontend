@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { BounceIn, ZoomIn } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
+import * as tokens from '../theme/tokens';
 import { useDiscoveredPokemon } from '../hooks/queries/usePokemon';
 import { buildWhoRound } from '../services/games';
 import { buzz } from '../services/haptics';
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   sprite: { width: 200, height: 200 },
   silhouette: { tintColor: '#1B1B2F' },
   rays: { position: 'absolute', top: 8, right: 12, fontSize: 28 },
-  hint: { borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8 },
+  hint: { borderWidth: 1, paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.xs },
   option: { borderWidth: 1 },
   stretch: { alignSelf: 'stretch' },
   textCenter: { textAlign: 'center' },

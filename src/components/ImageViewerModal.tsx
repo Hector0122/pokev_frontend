@@ -25,6 +25,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { spacing } from '../theme/tokens';
 
 // Brillo holo calcado de la técnica REAL de la demo de referencia
 // (simeydotme/pokemon-cards-css — leída en vivo, no copiada: es GPLv3, no se
@@ -782,12 +783,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
   },
   styleChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
