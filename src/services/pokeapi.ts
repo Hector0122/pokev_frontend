@@ -32,6 +32,8 @@ export interface PokemonEvolutionStep {
   id: number;
   name: string;
   spriteUrl: string | null;
+  /** Etapa anterior en la cadena (null en la primera). */
+  evolvesFromId: number | null;
 }
 
 export interface PokemonDetails {
@@ -124,10 +126,10 @@ interface EvolutionChainNode {
   evolves_to: EvolutionChainNode[];
 }
 
-function flattenEvolutionChain(node: EvolutionChainNode): PokemonEvolutionStep[] {
+function flattenEvolutionChain(node: EvolutionChainNode, evolvesFromId: number | null): PokemonEvolutionStep[] {
   const id = extractIdFromUrl(node.species.url);
-  const step: PokemonEvolutionStep = { id, name: node.species.name, spriteUrl: officialArtworkUrl(id) };
-  return [step, ...node.evolves_to.flatMap(flattenEvolutionChain)];
+  const step: PokemonEvolutionStep = { id, name: node.species.name, spriteUrl: officialArtworkUrl(id), evolvesFromId };
+  return [step, ...node.evolves_to.flatMap((next) => flattenEvolutionChain(next, id))];
 }
 
 const GENERATION_TO_REGION: Record<string, string> = {
@@ -184,7 +186,7 @@ export async function fetchPokemonDetails(idOrName: number | string): Promise<Po
       const chainRes = await fetch(species.evolution_chain.url);
       if (chainRes.ok) {
         const chainBody = (await chainRes.json()) as { chain: EvolutionChainNode };
-        evolutionChain = flattenEvolutionChain(chainBody.chain);
+        evolutionChain = flattenEvolutionChain(chainBody.chain, null);
       }
     } catch {
       evolutionChain = [];
