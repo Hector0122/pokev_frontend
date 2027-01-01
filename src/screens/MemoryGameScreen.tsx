@@ -1,28 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { BounceIn } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
 import { useRecord } from '../hooks/useRecord';
 import { cardThumb } from '../services/cardDisplay';
-import { buildMemoryDeck } from '../services/games';
+import { buildMemoryDeck, fitGrid } from '../services/games';
 import { buzz } from '../services/haptics';
 import { playCry, playSfx } from '../services/sound';
-import ScreenHeader from '../components/ScreenHeader';
-import FlipCard from '../components/FlipCard';
+import GameLayout from '../components/GameLayout';
+import FlipCard, { CARD_RATIO } from '../components/FlipCard';
 import Confetti from '../components/Confetti';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import LoadingSpinner from '../components/LoadingSpinner';
 import type { Card } from '../api/types';
 
-const COLUMNS = 4;
-
-/** Memorama — 6 parejas de nuestras cartas boca abajo; encontrá las iguales. */
+/** Memorama — 6 parejas de nuestras cartas boca abajo; encuentra las iguales. */
 export default function MemoryGameScreen() {
   const { colors, spacing, type, fontFamily } = useTheme();
-  const { width } = useWindowDimensions();
   const cardsQuery = useCards();
   const withArt = useMemo(() => (cardsQuery.data ?? []).filter((c) => cardThumb(c)), [cardsQuery.data]);
 
@@ -40,7 +36,6 @@ export default function MemoryGameScreen() {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const done = !!deck && matched.size * 2 === deck.length;
-  const cardWidth = (width - spacing.lg * 2 - spacing.sm * (COLUMNS - 1)) / COLUMNS;
 
   function flip(index: number) {
     if (!deck || open.length === 2 || open.includes(index) || matched.has(deck[index].item.id)) return;
@@ -78,72 +73,76 @@ export default function MemoryGameScreen() {
     setDeck(buildMemoryDeck(withArt));
   }
 
-  const header = (
-    <ScreenHeader title="Memorama" right={<Text style={{ ...type.h2, color: colors.text }}>👆 {moves}</Text>} />
-  );
+  const layout = {
+    title: 'Memorama',
+    right: <Text style={{ ...type.h2, color: colors.text }}>👆 {moves}</Text>,
+  };
 
   if (cardsQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={[styles.flex1, styles.center]}>
-          <LoadingSpinner />
-        </View>
-      </SafeAreaView>
+      <GameLayout {...layout}>
+        <LoadingSpinner />
+      </GameLayout>
     );
   }
 
   if (!deck) {
     return (
-      <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
-        {header}
+      <GameLayout {...layout}>
         <EmptyState icon="🧠" title="¡Necesitamos más cartas!" description="Con al menos 3 cartas con foto ya podemos jugar." />
-      </SafeAreaView>
+      </GameLayout>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
-      {header}
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+    <GameLayout
+      {...layout}
+      top={
         <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
-          Encontrá las parejas · {matched.size}/{deck.length / 2}
+          Encuentra las parejas · {matched.size}/{deck.length / 2}
           {best !== null ? `  ·  🏆 ${best} intentos` : ''}
         </Text>
-        <View style={[styles.grid, { gap: spacing.sm }]}>
-          {deck.map((tile, i) => {
-            const isMatched = matched.has(tile.item.id);
-            return (
-              <Pressable key={tile.key} onPress={() => flip(i)} style={isMatched ? styles.matched : null}>
-                <FlipCard
-                  imageUri={cardThumb(tile.item)}
-                  flipped={isMatched || open.includes(i)}
-                  width={cardWidth}
-                />
-              </Pressable>
-            );
-          })}
-        </View>
-        {done ? (
-          <Animated.View entering={BounceIn} style={[styles.center, { gap: spacing.md }]}>
-            <Text style={[styles.textCenter, { ...type.display, fontFamily: fontFamily.display, color: colors.text }]}>
+      }
+      bottom={
+        done ? (
+          <Animated.View entering={BounceIn} style={[styles.center, { gap: spacing.xs }]}>
+            <Text style={[styles.textCenter, { ...type.h1, fontFamily: fontFamily.display, color: colors.text }]}>
               ¡Lo lograste! 🏆
             </Text>
             <Text style={{ ...type.body, color: colors.textSecondary }}>En {moves} intentos</Text>
-            {record ? <Text style={[styles.record, { ...type.h1, fontFamily: fontFamily.display }]}>🏆 ¡Nuevo récord!</Text> : null}
+            {record ? <Text style={[styles.record, { ...type.h2 }]}>🏆 ¡Nuevo récord!</Text> : null}
             <Button title="Jugar otra vez" onPress={restart} style={styles.stretch} />
           </Animated.View>
-        ) : null}
-      </ScrollView>
-      {done ? <Confetti /> : null}
-    </SafeAreaView>
+        ) : null
+      }
+      overlay={done ? <Confetti /> : null}
+    >
+      {(area) => {
+        const grid = fitGrid({ count: deck.length, ...area, ratio: CARD_RATIO, gap: spacing.xs });
+        return (
+          <View style={[styles.grid, { gap: spacing.xs, width: grid.columns * (grid.cellWidth + spacing.xs) - spacing.xs }]}>
+            {deck.map((tile, i) => {
+              const isMatched = matched.has(tile.item.id);
+              return (
+                <Pressable key={tile.key} onPress={() => flip(i)} style={isMatched ? styles.matched : null}>
+                  <FlipCard
+                    imageUri={cardThumb(tile.item)}
+                    flipped={isMatched || open.includes(i)}
+                    width={grid.cellWidth}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        );
+      }}
+    </GameLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  flex1: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   matched: { opacity: 0.85 },
   record: { color: '#E8B923' },
   textCenter: { textAlign: 'center' },

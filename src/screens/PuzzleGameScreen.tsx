@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { BounceIn, LinearTransition } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import * as tokens from '../theme/tokens';
 import { useCards } from '../hooks/queries/useCards';
 import { useRecord } from '../hooks/useRecord';
-import { isPuzzleSolved, scramblePuzzle, shuffle, swapPieces } from '../services/games';
+import { cardLarge } from '../services/cardDisplay';
+import { fitGrid, isPuzzleSolved, scramblePuzzle, shuffle, swapPieces } from '../services/games';
 import { buzz } from '../services/haptics';
 import { playCry, playSfx } from '../services/sound';
-import ScreenHeader from '../components/ScreenHeader';
+import GameLayout from '../components/GameLayout';
+import { CARD_RATIO } from '../components/FlipCard';
 import Confetti from '../components/Confetti';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -18,15 +19,13 @@ import type { Card } from '../api/types';
 
 const COLUMNS = 2;
 const SIZES = [6, 8] as const;
-const CARD_RATIO = 3.5 / 2.5;
 const GOLD = '#E8B923';
-const THUMB = 64;
+const THUMB = 60;
 const WHITE = '#FFFFFF';
 
-/** Rompecabezas — una de nuestras cartas en 6 u 8 piezas; tocá dos piezas para cambiarlas de lugar. ¡Contra reloj! */
+/** Rompecabezas — una de nuestras cartas en 6 u 8 piezas; toca dos piezas para cambiarlas de lugar. ¡Contra reloj! */
 export default function PuzzleGameScreen() {
   const { colors, spacing, radius, type, fontFamily } = useTheme();
-  const { width } = useWindowDimensions();
   const cardsQuery = useCards();
   // Solo cartas con foto propia: el sprite de respaldo es cuadrado y estirado a carta se deforma.
   const withArt = useMemo(() => (cardsQuery.data ?? []).filter((c) => c.imageUrl), [cardsQuery.data]);
@@ -106,61 +105,78 @@ export default function PuzzleGameScreen() {
     start(size);
   }
 
-  const header = (
-    <ScreenHeader
-      title="Rompecabezas"
-      right={<Text style={{ ...type.h2, fontFamily: fontFamily.display, color: colors.text }}>⏱ {seconds}s</Text>}
-    />
-  );
+  const layout = {
+    title: 'Rompecabezas',
+    right: <Text style={{ ...type.h2, fontFamily: fontFamily.display, color: colors.text }}>⏱ {seconds}s</Text>,
+  };
 
   if (cardsQuery.isLoading) {
     return (
-      <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
-        {header}
-        <View style={[styles.flex1, styles.center]}>
-          <LoadingSpinner />
-        </View>
-      </SafeAreaView>
+      <GameLayout {...layout}>
+        <LoadingSpinner />
+      </GameLayout>
     );
   }
 
   if (!card) {
     return (
-      <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
-        {header}
+      <GameLayout {...layout}>
         <EmptyState icon="🧩" title="¡Necesitamos una carta!" description="Agreguen una carta con foto para armar el rompecabezas." />
-      </SafeAreaView>
+      </GameLayout>
     );
   }
 
   const rows = pieces / COLUMNS;
-  const boardWidth = Math.min(width - spacing.lg * 2 - spacing.md - THUMB, 300); // a un lado va la miniatura
-  const boardHeight = boardWidth * CARD_RATIO;
-  const pieceW = boardWidth / COLUMNS;
-  const pieceH = boardHeight / rows;
-  const uri = card.imageUrl!;
+  const uri = cardLarge(card)!;
 
   return (
-    <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]}>
-      {header}
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
-        <View style={[styles.row, { gap: spacing.sm }]}>
-          {SIZES.map((size) => (
-            <Pressable
-              key={size}
-              onPress={() => changeSize(size)}
-              style={[
-                styles.chip,
-                { borderRadius: radius.pill, borderColor: colors.border },
-                size === pieces ? { backgroundColor: colors.primary, borderColor: colors.primary } : null,
-              ]}
-            >
-              <Text style={{ ...type.body, color: size === pieces ? WHITE : colors.text }}>🧩 {size} piezas</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <View style={[styles.row, styles.top, { gap: spacing.md }]}>
+    <GameLayout
+      {...layout}
+      top={
+        solved ? (
+          <Animated.View entering={BounceIn} style={[styles.center, { gap: spacing.xs }]}>
+            <Text style={[styles.textCenter, { ...type.h1, fontFamily: fontFamily.display, color: colors.text }]}>
+              ¡Armado en {seconds}s! 🧩
+            </Text>
+            {record ? <Text style={{ ...type.h2, color: GOLD }}>🏆 ¡Nuevo récord!</Text> : null}
+            <Button title="Otra carta" onPress={() => start(pieces)} style={styles.stretch} />
+          </Animated.View>
+        ) : (
+          <View style={{ gap: spacing.xs }}>
+            <View style={[styles.row, { gap: spacing.sm }]}>
+              <Image source={{ uri }} style={[styles.thumb, { borderRadius: radius.sm }]} resizeMode="contain" />
+              <View style={[styles.chips, { gap: spacing.xs }]}>
+                {SIZES.map((size) => (
+                  <Pressable
+                    key={size}
+                    onPress={() => changeSize(size)}
+                    style={[
+                      styles.chip,
+                      { borderRadius: radius.pill, borderColor: colors.border },
+                      size === pieces ? { backgroundColor: colors.primary, borderColor: colors.primary } : null,
+                    ]}
+                  >
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ ...type.body, color: size === pieces ? WHITE : colors.text }}>
+                      🧩 {size} piezas
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+            <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
+              {selected === null ? 'Toca una pieza y luego otra para cambiarlas' : 'Ahora toca dónde va 👉'}
+              {best !== null ? `  ·  🏆 ${best}s` : ''}
+            </Text>
+          </View>
+        )
+      }
+      overlay={solved ? <Confetti /> : null}
+    >
+      {(area) => {
+        const { cellWidth: boardWidth, cellHeight: boardHeight } = fitGrid({ count: 1, ...area, ratio: CARD_RATIO });
+        const pieceW = boardWidth / COLUMNS;
+        const pieceH = boardHeight / rows;
+        return (
           <View style={[styles.board, { width: boardWidth, height: boardHeight, borderRadius: radius.md }]}>
             {order.map((piece, pos) => {
               const row = Math.floor(piece / COLUMNS);
@@ -191,40 +207,17 @@ export default function PuzzleGameScreen() {
               );
             })}
           </View>
-          <View style={[styles.center, { gap: spacing.xxs }]}>
-            <Image source={{ uri }} style={[styles.thumb, { borderRadius: radius.sm }]} resizeMode="contain" />
-            <Text style={{ ...type.caption, color: colors.textSecondary }}>Así se ve</Text>
-            {best !== null ? (
-              <Text style={{ ...type.caption, color: colors.textSecondary }}>🏆 {best}s</Text>
-            ) : null}
-          </View>
-        </View>
-
-        {solved ? (
-          <Animated.View entering={BounceIn} style={[styles.center, { gap: spacing.sm }]}>
-            <Text style={[styles.textCenter, { ...type.display, fontFamily: fontFamily.display, color: colors.text }]}>
-              ¡Armado en {seconds}s! 🧩
-            </Text>
-            {record ? <Text style={{ ...type.h2, color: GOLD }}>🏆 ¡Nuevo récord!</Text> : null}
-            <Button title="Otra carta" onPress={() => start(pieces)} style={styles.stretch} />
-          </Animated.View>
-        ) : (
-          <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
-            {selected === null ? 'Tocá una pieza y luego otra para cambiarlas' : 'Ahora tocá dónde va 👉'}
-          </Text>
-        )}
-      </ScrollView>
-      {solved ? <Confetti /> : null}
-    </SafeAreaView>
+        );
+      }}
+    </GameLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  flex1: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', justifyContent: 'center' },
-  top: { alignItems: 'flex-start' },
-  chip: { borderWidth: 2, paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  chips: { flexShrink: 1 },
+  chip: { borderWidth: 2, paddingHorizontal: tokens.spacing.sm, paddingVertical: tokens.spacing.xs },
   board: { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden', backgroundColor: '#0002' },
   piece: { overflow: 'hidden' },
   edge: { borderWidth: 1, borderColor: '#FFFFFFAA' },

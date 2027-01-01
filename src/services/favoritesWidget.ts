@@ -34,7 +34,7 @@ import {
   type WidgetTaskHandlerProps,
 } from 'react-native-android-widget';
 import type { Card } from '../api/types';
-import { cardArtwork, cardTitle } from './cardDisplay';
+import { cardLarge, cardTitle } from './cardDisplay';
 
 export const WIDGET_NAME = 'FavoriteCard';
 const CACHE_KEY = 'favorite_cards_widget_cache_v1';
@@ -66,16 +66,11 @@ interface WidgetState {
 
 const DEFAULT_STATE: WidgetState = { lastShownId: null, face: 'front' };
 
-/** Para el widget: el `high.png` de TCGdex pesa varias veces lo que `high.webp`, con la misma resolución. */
-export function widgetImageUrl(url: string | null): string | null {
-  return url?.replace(/\/high\.png$/, '/high.webp') ?? null;
-}
-
 function toSummary(card: Card): FavoriteCardSummary {
   return {
     id: card.id,
     pokemonName: cardTitle(card),
-    imageUrl: widgetImageUrl(cardArtwork(card)),
+    imageUrl: cardLarge(card),
   };
 }
 
