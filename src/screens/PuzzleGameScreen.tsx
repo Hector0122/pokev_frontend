@@ -38,6 +38,7 @@ export default function PuzzleGameScreen() {
   const [seconds, setSeconds] = useState(0);
   const { best, submit } = useRecord(`puzzle-${pieces}`, 'low');
   const [record, setRecord] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const lastCardId = useRef<string | undefined>(undefined);
 
   const solved = order.length > 0 && isPuzzleSolved(order);
@@ -54,6 +55,7 @@ export default function PuzzleGameScreen() {
       setStartedAt(null);
       setSeconds(0);
       setRecord(false);
+      setPhotoFailed(false);
     },
     [withArt],
   );
@@ -126,6 +128,21 @@ export default function PuzzleGameScreen() {
     );
   }
 
+  // Sin foto no hay nada que armar.
+  if (photoFailed) {
+    return (
+      <GameLayout {...layout}>
+        <EmptyState
+          icon="🎴"
+          title="No se pudo cargar la foto"
+          description="Intenta con otra carta."
+          ctaLabel="Otra carta"
+          onPressCta={() => start(pieces)}
+        />
+      </GameLayout>
+    );
+  }
+
   const rows = pieces / COLUMNS;
   const uri = cardLarge(card)!;
 
@@ -144,7 +161,12 @@ export default function PuzzleGameScreen() {
         ) : (
           <View style={{ gap: spacing.xs }}>
             <View style={[styles.row, { gap: spacing.sm }]}>
-              <Image source={{ uri }} style={[styles.thumb, { borderRadius: radius.sm }]} resizeMode="contain" />
+              <Image
+                source={{ uri }}
+                style={[styles.thumb, { borderRadius: radius.sm }]}
+                resizeMode="contain"
+                onError={() => setPhotoFailed(true)}
+              />
               <View style={[styles.chips, { gap: spacing.xs }]}>
                 {SIZES.map((size) => (
                   <Pressable

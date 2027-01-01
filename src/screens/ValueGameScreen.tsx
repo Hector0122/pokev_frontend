@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { BounceIn, FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeContext';
 import * as tokens from '../theme/tokens';
@@ -12,6 +12,7 @@ import { buzz } from '../services/haptics';
 import { playSfx } from '../services/sound';
 import GameLayout from '../components/GameLayout';
 import { CARD_RATIO } from '../components/FlipCard';
+import CardImage from '../components/CardImage';
 import Confetti from '../components/Confetti';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -154,11 +155,7 @@ export default function ValueGameScreen() {
                     ]}
                   >
                     {cardLarge(card) ? (
-                      <Image
-                        source={{ uri: cardLarge(card)! }}
-                        style={{ width: cardWidth, height: cardWidth * CARD_RATIO }}
-                        resizeMode="contain"
-                      />
+                      <CardImage uri={cardLarge(card)!} style={{ width: cardWidth, height: cardWidth * CARD_RATIO }} />
                     ) : null}
                     <View style={[styles.label, stacked ? { width: LABEL.width } : { height: LABEL.height }]}>
                       <Text numberOfLines={stacked ? 2 : 1} style={[styles.capitalize, styles.textCenter, { ...type.body, color: colors.text }]}>

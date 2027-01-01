@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../theme/ThemeContext';
 import { useCard, useCardPrice } from '../hooks/queries/useCards';
-import { cardArtwork, cardTitle } from '../services/cardDisplay';
+import { cardLarge, cardTitle } from '../services/cardDisplay';
 import { formatPrice } from '../services/tcgdex';
 import { buzz } from '../services/haptics';
 import FlipCard from '../components/FlipCard';
@@ -56,7 +56,7 @@ export default function CardRevealScreen({ route, navigation }: Props) {
     <Pressable onPress={close} style={[styles.backdrop, { padding: spacing.xl, gap: spacing.lg }]}>
       <Text style={[styles.white, styles.center, { ...type.h1, fontFamily: fontFamily.display }]}>{headline}</Text>
       <FlipCard
-        imageUri={card ? cardArtwork(card) : null}
+        imageUri={card ? cardLarge(card) : null}
         flipped={flipped && !!card}
         width={220}
       />
@@ -68,7 +68,7 @@ export default function CardRevealScreen({ route, navigation }: Props) {
           {price ? `💰 ${formatPrice(price)}` : ' '}
         </Text>
       </View>
-      <Text style={[styles.dim, { ...type.caption }]}>Tocá para seguir</Text>
+      <Text style={[styles.dim, { ...type.caption }]}>Toca para seguir</Text>
       {flipped ? <Confetti /> : null}
     </Pressable>
   );

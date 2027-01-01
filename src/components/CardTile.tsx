@@ -1,9 +1,10 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
 import { typeInfo } from '../services/pokemonTypes';
 import { cardThumb, cardTitle, categoryIcon } from '../services/cardDisplay';
 import { useCardTcg } from '../hooks/queries/useCards';
+import CardImage from './CardImage';
 import { getHoloKind } from './ImageViewerModal';
 import type { Card } from '../api/types';
 
@@ -12,13 +13,14 @@ const GOLD = '#E8B923';
 interface Props {
   card: Card;
   onPress: () => void;
+  width: number;
 }
 
 /**
  * Tarjeta de la grilla de "Mi colección" (§5) — imagen prominente, poco
  * texto, favorita marcada con ❤️ si alguien la marcó (§11).
  */
-export default function CardTile({ card, onPress }: Props) {
+export default function CardTile({ card, onPress, width }: Props) {
   const { colors, spacing, radius, type, fontFamily, elevation } = useTheme();
   const artwork = cardThumb(card);
   const info = card.pokemon
@@ -38,6 +40,7 @@ export default function CardTile({ card, onPress }: Props) {
         styles.tile,
         isTopTier ? styles.goldBorder : styles.border,
         {
+          width,
           backgroundColor: colors.cardBg,
           borderRadius: radius.md,
           borderColor: isTopTier ? GOLD : colors.border,
@@ -47,7 +50,7 @@ export default function CardTile({ card, onPress }: Props) {
     >
       <View style={[styles.artworkWrap, { backgroundColor: info.color + '22' }]}>
         {artwork ? (
-          <Image source={{ uri: artwork }} style={styles.artwork} resizeMode="contain" resizeMethod="resize" />
+          <CardImage small uri={artwork} style={styles.artwork} />
         ) : (
           <Text style={styles.artworkIcon}>{info.icon}</Text>
         )}
@@ -84,7 +87,7 @@ export default function CardTile({ card, onPress }: Props) {
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, overflow: 'hidden' },
+  tile: { overflow: 'hidden' },
   border: { borderWidth: 1 },
   goldBorder: { borderWidth: 2 },
   artworkWrap: { aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },

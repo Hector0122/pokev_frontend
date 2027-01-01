@@ -18,6 +18,7 @@
  * instaladas ni en el "Impact" del proposal.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { EnrichPokemonInput } from '../api/types';
 import { translateTypeToSpanish } from './pokemonTypes';
 
 const BASE_URL = 'https://pokeapi.co/api/v2';
@@ -119,6 +120,27 @@ export async function searchPokemonSpecies(
   });
 
   return matches.slice(0, limit);
+}
+
+/** Lo que trae PokeAPI en el formato que guarda el servidor (`PATCH /pokemon/:id`). */
+export function toEnrichInput(details: PokemonDetails): EnrichPokemonInput {
+  return {
+    name: details.name,
+    primaryType: details.primaryType,
+    secondaryType: details.secondaryType,
+    region: details.region,
+    heightCm: details.heightCm,
+    weightHg: details.weightHg,
+    spriteUrl: details.spriteUrl,
+    description: details.description,
+    evolvesFromId: details.evolvesFromId ?? undefined,
+    evolutionChain: details.evolutionChain.map((step) => ({
+      id: step.id,
+      name: step.name,
+      spriteUrl: step.spriteUrl ?? undefined,
+      evolvesFromId: step.evolvesFromId ?? undefined,
+    })),
+  };
 }
 
 interface EvolutionChainNode {

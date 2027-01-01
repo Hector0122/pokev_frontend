@@ -4,7 +4,6 @@ import {
   Image,
   Modal,
   Pressable,
-  SectionList,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -16,6 +15,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
 import { MIN_SEARCH_LENGTH, useTcgSearch } from '../hooks/queries/useTcgSearch';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useTileWidth } from '../hooks/useTileWidth';
 import { normalizeForSearch } from '../services/pokeapi';
 import {
   cardImageUrl,
@@ -29,25 +29,13 @@ import {
 import { ownedMatcher } from '../services/cardDisplay';
 import AppIcon from '../components/AppIcon';
 import ImageViewerModal from '../components/ImageViewerModal';
+import CardImage from '../components/CardImage';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import type { MainTabNavigationProp } from '../navigation/types';
 
-interface SetGroup {
-  setId: string;
-  setName: string;
-  cards: TcgCardSummary[];
-}
-
-/** Parte un array en filas de `size` — así la grilla de cartas se puede virtualizar con SectionList. */
-function chunk<T>(items: T[], size: number): T[][] {
-  const rows: T[][] = [];
-  for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
-  return rows;
-}
-
-const CARD_TILE_WIDTH = 104;
+const MIN_TILE_WIDTH = 96;
 const SEARCH_DEBOUNCE_MS = 300;
 const EMPTY_RESULTS: TcgCardSummary[] = [];
 
@@ -61,7 +49,6 @@ export default function SearchScreen() {
   const { colors, spacing, radius, type, fontFamily } = useTheme();
   const navigation = useNavigation<MainTabNavigationProp<'Buscador'>>();
   const ownedCardsQuery = useCards();
-  const { width: windowWidth } = useWindowDimensions();
 
   const [query, setQuery] = useState('');
   const [setsMap, setSetsMap] = useState<Map<string, TcgSet>>(new Map());
@@ -92,38 +79,21 @@ export default function SearchScreen() {
   // Si se borró la búsqueda, `keepPreviousData` seguiría mostrando lo anterior: lo vaciamos a mano.
   const results = hasSearch ? search.data ?? EMPTY_RESULTS : EMPTY_RESULTS;
   const isSearching = hasSearch && search.isFetching;
-  const searchError = hasSearch && search.isError ? 'No pudimos buscar cartas. Revisá tu conexión.' : null;
+  const searchError = hasSearch && search.isError ? 'No pudimos buscar cartas. Revisa tu conexión.' : null;
 
-  const groups = useMemo<SetGroup[]>(() => {
+  // Las cartas de una misma expansión van juntas, en el orden en que llegó cada expansión.
+  const cards = useMemo(() => {
     const bySet = new Map<string, TcgCardSummary[]>();
     for (const card of results) {
       const setId = setIdFromCardId(card.id);
-      const list = bySet.get(setId) ?? [];
-      list.push(card);
-      bySet.set(setId, list);
+      const list = bySet.get(setId);
+      if (list) list.push(card);
+      else bySet.set(setId, [card]);
     }
-    return Array.from(bySet.entries()).map(([setId, cards]) => ({
-      setId,
-      setName: setsMap.get(setId)?.name ?? setId,
-      cards,
-    }));
-  }, [results, setsMap]);
+    return Array.from(bySet.values()).flat();
+  }, [results]);
 
-  // Cuántas tiles entran por fila según el ancho real de pantalla — así la
-  // grilla se puede virtualizar con SectionList (renderiza filas, no cartas
-  // sueltas) sin perder el layout responsive que tenía el flexWrap anterior.
-  const numColumns = useMemo(() => {
-    const usableWidth = windowWidth - spacing.lg * 2;
-    const columns = Math.floor((usableWidth + spacing.sm) / (CARD_TILE_WIDTH + spacing.sm));
-    return Math.max(columns, 2);
-  }, [windowWidth, spacing.lg, spacing.sm]);
-
-  const sections = useMemo(
-    () => groups.map((group) => ({ key: group.setId, title: group.setName, data: chunk(group.cards, numColumns) })),
-    [groups, numColumns],
-  );
-
-  // Heurística "ya la tenés" — ver ownedMatcher (compartida con Expansiones).
+  // Heurística "ya la tenemos" — ver ownedMatcher (compartida con Expansiones).
   const isOwned = useMemo(() => ownedMatcher(ownedCardsQuery.data ?? []), [ownedCardsQuery.data]);
 
   // useCallback: la lista memoizada no se vuelve a dibujar por cada letra que se escribe.
@@ -136,7 +106,7 @@ export default function SearchScreen() {
       const detail = await fetchCardDetail(card.id);
       setSelectedDetail(detail);
     } catch {
-      setDetailError('No pudimos cargar esta carta. Probá de nuevo.');
+      setDetailError('No pudimos cargar esta carta. Intenta de nuevo.');
     } finally {
       setDetailLoading(false);
     }
@@ -226,7 +196,7 @@ export default function SearchScreen() {
           </Text>
         </View>
       ) : (
-        <SearchResultsList sections={sections} isOwned={isOwned} onOpenCard={openCard} />
+        <SearchResultsList cards={cards} setsMap={setsMap} isOwned={isOwned} onOpenCard={openCard} />
       )}
 
       <Modal visible={!!selectedId} transparent animationType="fade" onRequestClose={closeDetail}>
@@ -252,10 +222,9 @@ export default function SearchScreen() {
               <>
                 {selectedDetail.image ? (
                   <Pressable onPress={() => setViewerVisible(true)}>
-                    <Image
-                      source={{ uri: cardImageUrl(selectedDetail.image, 'high', 'png') }}
+                    <CardImage
+                      uri={cardImageUrl(selectedDetail.image, 'high')}
                       style={styles.detailImage}
-                      resizeMode="contain"
                     />
                   </Pressable>
                 ) : null}
@@ -282,7 +251,7 @@ export default function SearchScreen() {
 
       <ImageViewerModal
         visible={viewerVisible}
-        imageUri={selectedDetail?.image ? cardImageUrl(selectedDetail.image, 'high', 'png') : null}
+        imageUri={selectedDetail?.image ? cardImageUrl(selectedDetail.image, 'high') : null}
         onClose={() => setViewerVisible(false)}
         rarity={selectedDetail?.rarity}
         holoVariant={selectedDetail?.variants?.holo}
@@ -349,70 +318,71 @@ export default function SearchScreen() {
   );
 }
 
-interface ResultsSection {
-  key: string;
-  title: string;
-  data: TcgCardSummary[][];
-}
-
 /**
- * Grilla de resultados, memoizada: mientras se escribe, la pantalla re-renderiza
+ * Cuadrícula de resultados, memoizada: mientras se escribe, la pantalla re-renderiza
  * por cada letra pero esta lista solo cuando cambian los resultados.
  */
 const SearchResultsList = memo(function SearchResultsListInner({
-  sections,
+  cards,
+  setsMap,
   isOwned,
   onOpenCard,
 }: {
-  sections: ResultsSection[];
+  cards: TcgCardSummary[];
+  setsMap: Map<string, TcgSet>;
   isOwned: (card: TcgCardSummary) => boolean;
   onOpenCard: (card: TcgCardSummary) => void;
 }) {
   const { colors, spacing, type } = useTheme();
-
-  const renderSectionHeader = useCallback(
-    ({ section }: { section: ResultsSection }) => (
-      <Text style={{ ...type.h2, color: colors.text, marginBottom: spacing.sm }}>{section.title}</Text>
-    ),
-    [type.h2, colors.text, spacing.sm],
+  const { width: windowWidth } = useWindowDimensions();
+  // Las que quepan de al menos MIN_TILE_WIDTH; lo que sobra se reparte entre todas.
+  const numColumns = Math.max(
+    Math.floor((windowWidth - spacing.lg * 2 + spacing.sm) / (MIN_TILE_WIDTH + spacing.sm)),
+    2,
   );
+  const tileWidth = useTileWidth(numColumns);
 
   const renderItem = useCallback(
-    ({ item: row }: { item: TcgCardSummary[] }) => (
-      <View style={[styles.setRow, { gap: spacing.sm, marginBottom: spacing.sm }]}>
-        {row.map((card) => (
-          <SearchCardTile key={card.id} card={card} owned={isOwned(card)} onPress={onOpenCard} />
-        ))}
-      </View>
-    ),
-    [spacing.sm, isOwned, onOpenCard],
+    ({ item: card }: { item: TcgCardSummary }) => {
+      const setId = setIdFromCardId(card.id);
+      return (
+        <SearchCardTile
+          card={card}
+          setName={setsMap.get(setId)?.name ?? setId}
+          width={tileWidth}
+          owned={isOwned(card)}
+          onPress={onOpenCard}
+        />
+      );
+    },
+    [setsMap, tileWidth, isOwned, onOpenCard],
   );
 
   return (
-    <SectionList
+    <FlatList
+      key={numColumns} // FlatList no permite cambiar las columnas de una lista ya montada
       style={styles.flex1}
-      sections={sections}
-      keyExtractor={(row, index) => row[0]?.id ?? `row-${index}`}
-      stickySectionHeadersEnabled={false}
+      data={cards}
+      numColumns={numColumns}
+      keyExtractor={(card) => card.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       initialNumToRender={6}
       maxToRenderPerBatch={6}
       windowSize={7}
       removeClippedSubviews
+      columnWrapperStyle={{ gap: spacing.sm }}
       contentContainerStyle={[
         styles.scrollContent,
-        sections.length === 0 ? styles.justifyCenter : styles.justifyStart,
-        { padding: spacing.lg, paddingBottom: spacing.huge },
+        cards.length === 0 ? styles.justifyCenter : styles.justifyStart,
+        { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.huge },
       ]}
-      renderSectionHeader={renderSectionHeader}
       renderItem={renderItem}
-      ListFooterComponent={<View style={{ height: spacing.lg }} />}
       ListEmptyComponent={
         <View style={[styles.centered, { gap: spacing.sm }]}>
           <AppIcon name="ditto" size={96} />
           <Text style={[styles.textCenter, { ...type.body, color: colors.textSecondary }]}>
-            Escribí al menos {MIN_SEARCH_LENGTH} letras del nombre de un Pokémon o elegí una expansión para ver sus
+            Escribe al menos {MIN_SEARCH_LENGTH} letras del nombre de un Pokémon o elige una expansión para ver sus
             cartas.
           </Text>
         </View>
@@ -423,34 +393,40 @@ const SearchResultsList = memo(function SearchResultsListInner({
 
 const SearchCardTile = memo(function SearchCardTileInner({
   card,
+  setName,
+  width,
   owned,
   onPress,
 }: {
   card: TcgCardSummary;
+  setName: string;
+  width: number;
   owned: boolean;
   onPress: (card: TcgCardSummary) => void;
 }) {
   const { colors, spacing, radius, type } = useTheme();
+  // Tamaño de `caption` con la letra normal: la de ancho fijo no cabe y parte las palabras ("Celebrac-iones").
+  const small = { ...type.bodySm, fontSize: type.caption.fontSize, lineHeight: type.caption.lineHeight };
   return (
     <Pressable
       onPress={() => onPress(card)}
       style={[
         styles.cardTile,
         {
+          width,
           borderRadius: radius.md,
           backgroundColor: colors.cardBg,
           borderColor: colors.border,
-          padding: spacing.xs,
           gap: spacing.xxs,
         },
       ]}
     >
       <View style={styles.relative}>
         {card.image ? (
-          <Image
-            source={{ uri: cardImageUrl(card.image, 'low', 'webp') }}
+          <CardImage
+            small
+            uri={cardImageUrl(card.image)}
             style={[styles.cardImage, { borderRadius: radius.sm }]}
-            resizeMode="contain"
           />
         ) : (
           <View
@@ -480,10 +456,14 @@ const SearchCardTile = memo(function SearchCardTileInner({
           </View>
         ) : null}
       </View>
-      <Text numberOfLines={1} style={[styles.bold, { ...type.caption, color: colors.text }]}>
+      <Text numberOfLines={1} style={[styles.bold, { ...small, color: colors.text }]}>
         {card.name}
       </Text>
-      <Text style={{ ...type.caption, color: colors.textSecondary }}>#{card.localId}</Text>
+      {/* Completo, sin cortar: hay expansiones que solo se distinguen por el final del nombre. */}
+      <Text android_hyphenationFrequency="full" style={{ ...small, color: colors.textSecondary }}>
+        {setName}
+      </Text>
+      <Text style={{ ...small, color: colors.textSecondary }}>#{card.localId}</Text>
     </Pressable>
   );
 });
@@ -535,10 +515,9 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
   justifyCenter: { justifyContent: 'center' },
   justifyStart: { justifyContent: 'flex-start' },
-  setRow: { flexDirection: 'row' },
-  cardTile: { width: CARD_TILE_WIDTH, borderWidth: 1 },
+  cardTile: { borderWidth: 1, padding: 6 },
   relative: { position: 'relative' },
-  cardImage: { width: '100%', height: 130 },
+  cardImage: { width: '100%', aspectRatio: 2.5 / 3.5 },
   ownedBadge: { position: 'absolute', width: 24, height: 24 },
   ownedBadgeCheck: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   bold: { fontWeight: '600' },

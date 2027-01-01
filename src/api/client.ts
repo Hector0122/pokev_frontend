@@ -28,8 +28,8 @@ function friendlyMessageFromBody(body: BackendErrorBody, status: number): string
   const raw = Array.isArray(body.message) ? body.message.join(' ') : body.message;
   if (raw) return raw;
   if (status === 404) return 'No encontramos lo que buscábamos.';
-  if (status >= 500) return 'Algo salió mal en el servidor. Probá de nuevo en un ratito.';
-  return 'Algo salió mal. Probá de nuevo.';
+  if (status >= 500) return 'Algo salió mal en el servidor. Intenta de nuevo en un ratito.';
+  return 'Algo salió mal. Intenta de nuevo.';
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -45,7 +45,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     });
   } catch {
     // fetch rechaza (TypeError) cuando no hay red o el host es inalcanzable.
-    throw new ApiError('Sin conexión. Probá de nuevo cuando tengas wifi o datos.');
+    throw new ApiError('Sin conexión. Intenta de nuevo cuando tengas wifi o datos.');
   }
 
   if (response.status === 204) {

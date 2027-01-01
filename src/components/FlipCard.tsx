@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import CardImage from './CardImage';
 
 export const CARD_RATIO = 3.5 / 2.5; // alto/ancho de una carta TCG real
 
@@ -38,7 +39,7 @@ export default function FlipCard({
         <Image source={require('../../assets/icons/card_reverse.png')} style={size} resizeMode="contain" />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, styles.face, frontStyle]}>
-        {imageUri ? <Image source={{ uri: imageUri }} style={size} resizeMode="contain" /> : null}
+        {imageUri ? <CardImage uri={imageUri} style={size} /> : null}
       </Animated.View>
     </View>
   );

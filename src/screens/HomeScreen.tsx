@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
@@ -7,6 +7,7 @@ import { useCardStats, useCards } from '../hooks/queries/useCards';
 import { cardThumb, cardTitle } from '../services/cardDisplay';
 import { formatPrice, storedPrice, type CardPrice } from '../services/tcgdex';
 import AppIcon from '../components/AppIcon';
+import CardImage from '../components/CardImage';
 import AddCardFab from '../components/AddCardFab';
 import type { Card } from '../api/types';
 import type { MainTabNavigationProp } from '../navigation/types';
@@ -88,7 +89,7 @@ export default function HomeScreen() {
           >
             <AppIcon name="pokebola" size={56} />
             <Text style={[styles.flex1, { ...type.h1, color: colors.text }]}>
-              Tocá la pokébola para agregar tu primera carta
+              Toca la pokébola para agregar tu primera carta
             </Text>
           </View>
         ) : null}
@@ -111,7 +112,7 @@ export default function HomeScreen() {
                 ]}
               >
                 {cardThumb(top.card) ? (
-                  <Image source={{ uri: cardThumb(top.card)! }} style={styles.topImage} resizeMode="contain" resizeMethod="resize" />
+                  <CardImage small uri={cardThumb(top.card)!} style={styles.topImage} />
                 ) : null}
                 <View style={styles.flex1}>
                   <Text style={[styles.whiteSoft, { ...type.caption }]}>👑 LA MÁS VALIOSA</Text>
@@ -136,7 +137,7 @@ export default function HomeScreen() {
               ]}
             >
               {cardThumb(today) ? (
-                <Image source={{ uri: cardThumb(today)! }} style={styles.todayImage} resizeMode="contain" resizeMethod="resize" />
+                <CardImage small uri={cardThumb(today)!} style={styles.todayImage} />
               ) : null}
               <View style={[styles.flex1, { gap: spacing.xxs }]}>
                 <Text style={[styles.capitalize, { ...type.h1, color: colors.text }]}>{cardTitle(today)}</Text>
@@ -167,7 +168,7 @@ export default function HomeScreen() {
                     ]}
                   >
                     {cardThumb(card) ? (
-                      <Image source={{ uri: cardThumb(card)! }} style={styles.recentImage} resizeMode="contain" resizeMethod="resize" />
+                      <CardImage small uri={cardThumb(card)!} style={styles.recentImage} />
                     ) : null}
                   </View>
                   <Text numberOfLines={1} style={[styles.capitalize, { ...type.caption, color: colors.text }]}>

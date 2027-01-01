@@ -8,9 +8,11 @@ import { radius } from '../theme/tokens';
 import { useTrainers } from '../hooks/queries/useTrainers';
 import { useDiscoveredPokemon, useEnrichPokemon } from '../hooks/queries/usePokemon';
 import { useCreateCard } from '../hooks/queries/useCards';
+import { useTileWidth } from '../hooks/useTileWidth';
 import { runWithAchievementUnlockDetection } from '../hooks/queries/useAchievements';
 import Button from '../components/Button';
 import AppIcon from '../components/AppIcon';
+import CardImage from '../components/CardImage';
 import LoadingSpinner from '../components/LoadingSpinner';
 import TextField from '../components/TextField';
 import CardFieldsForm, { EMPTY_CARD_FORM_VALUES, type CardFormValues } from '../components/CardFieldsForm';
@@ -19,14 +21,18 @@ import {
   normalizeForSearch,
   officialArtworkUrl,
   searchPokemonSpecies,
+  toEnrichInput,
   type PokemonDetails,
   type PokemonSpeciesListItem,
 } from '../services/pokeapi';
+import { largePhotoUrl } from '../services/cardDisplay';
 import { uploadCardImage } from '../services/scan';
 import type { RootStackParamList } from '../navigation/types';
 import type { AchievementStatus, CreateCardInput } from '../api/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AddCard'>;
+
+const COLUMNS = 3;
 
 interface SelectedPokemon {
   id: number;
@@ -64,6 +70,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
   const discoveredQuery = useDiscoveredPokemon();
   const enrichPokemon = useEnrichPokemon();
   const createCard = useCreateCard();
+  const tileWidth = useTileWidth(COLUMNS);
 
   const prefill = route.params;
 
@@ -113,7 +120,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
         const exact = results.find((r) => normalizeForSearch(r.name) === normalized);
         if (exact) handlePickPokemon(exact);
       })
-      .catch(() => setSearchError('No pudimos buscar Pokémon. Revisá tu conexión.'))
+      .catch(() => setSearchError('No pudimos buscar Pokémon. Revisa tu conexión.'))
       .finally(() => setIsSearching(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -134,7 +141,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
       const results = await searchPokemonSpecies(text);
       setSearchResults(results);
     } catch {
-      setSearchError('No pudimos buscar Pokémon. Revisá tu conexión.');
+      setSearchError('No pudimos buscar Pokémon. Revisa tu conexión.');
     } finally {
       setIsSearching(false);
     }
@@ -150,23 +157,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
       // falla (offline), la carta igual se puede guardar con lo mínimo.
       enrichPokemon.mutate({
         id: details.id,
-        input: {
-          name: details.name,
-          primaryType: details.primaryType,
-          secondaryType: details.secondaryType,
-          region: details.region,
-          heightCm: details.heightCm,
-          weightHg: details.weightHg,
-          spriteUrl: details.spriteUrl,
-          description: details.description,
-          evolvesFromId: details.evolvesFromId ?? undefined,
-          evolutionChain: details.evolutionChain.map((step) => ({
-            id: step.id,
-            name: step.name,
-            spriteUrl: step.spriteUrl ?? undefined,
-            evolvesFromId: step.evolvesFromId ?? undefined,
-          })),
-        },
+        input: toEnrichInput(details),
       });
     } catch {
       setSelected({ id: item.id, name: item.name, details: null, detailsFailed: true });
@@ -232,7 +223,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
             : '¡Carta nueva!';
       navigation.replace('CardReveal', { cardId: card.id, headline: message });
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Algo salió mal. Probá de nuevo.');
+      setSaveError(err instanceof Error ? err.message : 'Algo salió mal. Intenta de nuevo.');
     } finally {
       setSaving(false);
     }
@@ -271,7 +262,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
           <FlatList
             data={searchResults}
             keyExtractor={(item) => String(item.id)}
-            numColumns={3}
+            numColumns={COLUMNS}
             columnWrapperStyle={{ gap: spacing.sm }}
             contentContainerStyle={{ gap: spacing.sm }}
             renderItem={({ item }) => (
@@ -279,7 +270,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
                 onPress={() => handlePickPokemon(item)}
                 style={[
                   styles.speciesTile,
-                  { gap: spacing.xxs, padding: spacing.sm, backgroundColor: colors.cardBg, borderColor: colors.border },
+                  { width: tileWidth, gap: spacing.xxs, padding: spacing.sm, backgroundColor: colors.cardBg, borderColor: colors.border },
                 ]}
               >
                 <Image
@@ -359,7 +350,7 @@ export default function AddCardScreen({ navigation, route }: Props) {
             // trainer pueda notar antes de guardar si el escaneo agarró otra
             // cosa que no era la carta, en vez de enterarse recién en
             // Colección (ver design.md de add-scan-and-favorites-widget).
-            <Image source={{ uri: values.imageUrl }} style={styles.previewImage} resizeMode="cover" />
+            <CardImage uri={largePhotoUrl(values.imageUrl)} style={styles.previewImage} resizeMode="cover" />
           ) : null}
 
           <CardFieldsForm values={values} onChange={updateValues} trainers={trainersQuery.data ?? []} showFavorites />
@@ -385,7 +376,7 @@ const styles = StyleSheet.create({
   capitalize: { textTransform: 'capitalize' },
   bold: { fontWeight: '600' },
   chip: { borderRadius: radius.pill, borderWidth: 1 },
-  speciesTile: { flex: 1, alignItems: 'center', borderRadius: radius.md, borderWidth: 1 },
+  speciesTile: { alignItems: 'center', borderRadius: radius.md, borderWidth: 1 },
   speciesImage: { width: 64, height: 64 },
   selectedImage: { width: 72, height: 72 },
   previewImage: { width: 140, height: 196, alignSelf: 'center', borderRadius: 8 },

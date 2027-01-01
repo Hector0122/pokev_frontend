@@ -26,6 +26,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { spacing } from '../theme/tokens';
+import CardImage from './CardImage';
 
 // Brillo holo calcado de la técnica REAL de la demo de referencia
 // (simeydotme/pokemon-cards-css — leída en vivo, no copiada: es GPLv3, no se
@@ -388,7 +389,7 @@ interface Props {
 /**
  * Visor a pantalla completa para la foto de una carta — pinch-to-zoom, tilt
  * 3D libre al arrastrar (vuelve a plano al soltar, como una carta física que
- * inclinás con el dedo) y tap simple para voltearla y ver el reverso
+ * se inclina con el dedo) y tap simple para voltearla y ver el reverso
  * (`card_reverse.png`, el mismo dibujo genérico para todas). Antes, tocar la
  * imagen en CardDetailScreen navegaba a la especie del Pokémon (ya duplicado
  * por el enlace "Ver Pokémon →" debajo) y no había forma de verla en grande
@@ -415,7 +416,9 @@ export default function ImageViewerModal({
   // usar la que le corresponde de verdad a la carta (holoKind).
   const [styleOverride, setStyleOverride] = useState<HoloKind | null>(null);
   const effectiveKind = styleOverride ?? holoKind;
-  const holoPreset = effectiveKind !== 'none' ? HOLO_PRESETS[effectiveKind] : null;
+  // Sin foto no hay carta que brille: el respaldo se lee limpio.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const holoPreset = effectiveKind !== 'none' && failedUri !== imageUri ? HOLO_PRESETS[effectiveKind] : null;
 
   // Posiciones/timings de los destellos — una sola vez por carta (no en cada
   // render), lejos del borde (8%-88%) para que no queden cortados por el clip.
@@ -656,11 +659,9 @@ export default function ImageViewerModal({
               <View style={imageSize}>
                 <Animated.View style={[StyleSheet.absoluteFill, tiltStyle]}>
                   <View style={[StyleSheet.absoluteFill, styles.cardClip]}>
-                    <Animated.Image
-                      source={{ uri: imageUri }}
-                      style={[styles.face, frontStyle]}
-                      resizeMode="contain"
-                    />
+                    <Animated.View style={[styles.face, frontStyle]}>
+                      <CardImage uri={imageUri} style={StyleSheet.absoluteFill} onFail={() => setFailedUri(imageUri)} />
+                    </Animated.View>
                     <Animated.Image
                       source={require('../../assets/icons/card_reverse.png')}
                       style={[styles.face, styles.backFace, backStyle]}

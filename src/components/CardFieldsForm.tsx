@@ -213,7 +213,7 @@ export default function CardFieldsForm({ values, onChange, trainers, showFavorit
               value={values.imageUrl}
               onChangeText={(imageUrl) => onChange({ imageUrl })}
               autoCapitalize="none"
-              placeholder="Si la dejás vacía, usamos la imagen del Pokémon"
+              placeholder="Si la dejas vacía, usamos la imagen del Pokémon"
             />
           </Section>
 

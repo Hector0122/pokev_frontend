@@ -84,7 +84,7 @@ export default function AchievementsScreen() {
                     </View>
                   ) : (
                     <Text style={{ ...type.bodySm, color: colors.textSecondary }}>
-                      Todavía no desbloqueamos ninguno acá — ¡pronto!
+                      Todavía no desbloqueamos ninguno aquí — ¡pronto!
                     </Text>
                   )}
                   {locked.length > 0 ? (
@@ -107,7 +107,7 @@ export default function AchievementsScreen() {
           <EmptyState
             icon={<AppIcon name="corona" size={72} />}
             title="Los logros ya vienen en camino"
-            description="Agregá tu primera carta para empezar."
+            description="Agrega tu primera carta para empezar."
           />
         )}
       </QueryState>

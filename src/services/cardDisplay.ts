@@ -19,9 +19,18 @@ export function cardThumb(card: Pick<Card, 'imageUrl' | 'pokemon'>): string | nu
   return cardArtwork(card)?.replace(/\/high\.png$/, '/low.webp') ?? null;
 }
 
-/** Para verla grande (juegos, widget): `high.webp` tiene la misma resolución que el `high.png` guardado y pesa ~5× menos. */
+/**
+ * Foto de TCGdex para verla grande: `high.webp` tiene la misma resolución que el
+ * `high.png` guardado, pesa ~5× menos y abre siempre (el `.png` da 502 en muchas cartas).
+ */
+export function largePhotoUrl(url: string): string {
+  return url.replace(/\/high\.png$/, '/high.webp');
+}
+
+/** Para verla grande (detalle, visor, juegos, widget). */
 export function cardLarge(card: Pick<Card, 'imageUrl' | 'pokemon'>): string | null {
-  return cardArtwork(card)?.replace(/\/high\.png$/, '/high.webp') ?? null;
+  const artwork = cardArtwork(card);
+  return artwork && largePhotoUrl(artwork);
 }
 
 /**
