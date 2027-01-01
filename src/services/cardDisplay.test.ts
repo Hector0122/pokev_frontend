@@ -1,4 +1,4 @@
-import { cardThumb, filterCollection } from './cardDisplay';
+import { cardLarge, cardThumb, filterCollection } from './cardDisplay';
 import type { Card } from '../api/types';
 
 const card = (overrides: Partial<Card>) =>
@@ -29,6 +29,15 @@ describe('filterCollection', () => {
   it('cada palabra puede matchear un campo distinto', () => {
     expect(filterCollection(cards, 'pika 25')).toEqual([pikachu]);
     expect(filterCollection(cards, 'pika 3')).toEqual([]);
+  });
+});
+
+describe('cardLarge', () => {
+  it('pide el high.webp de TCGdex (el high.png guardado da 502 en muchas cartas) y deja igual las demás', () => {
+    const base = 'https://assets.tcgdex.net/es/sv/sv03.5/189';
+    expect(cardLarge({ imageUrl: `${base}/high.png`, pokemon: null })).toBe(`${base}/high.webp`);
+    expect(cardLarge({ imageUrl: 'https://r2.example/foto.png', pokemon: null })).toBe('https://r2.example/foto.png');
+    expect(cardLarge({ imageUrl: null, pokemon: null })).toBeNull();
   });
 });
 

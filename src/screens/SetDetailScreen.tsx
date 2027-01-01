@@ -1,18 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
+import { useTileWidth } from '../hooks/useTileWidth';
 import { ownedMatcher } from '../services/cardDisplay';
 import { cardImageUrl, searchCards, type TcgCardSummary } from '../services/tcgdex';
 import ScreenHeader from '../components/ScreenHeader';
+import CardImage from '../components/CardImage';
 import QueryState from '../components/QueryState';
 import ImageViewerModal from '../components/ImageViewerModal';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SetDetail'>;
+
+const COLUMNS = 3;
 
 const byNumber = (a: TcgCardSummary, b: TcgCardSummary) =>
   (parseInt(a.localId, 10) || 0) - (parseInt(b.localId, 10) || 0) || a.localId.localeCompare(b.localId);
@@ -31,6 +35,7 @@ export default function SetDetailScreen({ route }: Props) {
   });
   const myCards = useCards().data;
   const isOwned = useMemo(() => ownedMatcher(myCards ?? []), [myCards]);
+  const tileWidth = useTileWidth(COLUMNS);
   const [viewing, setViewing] = useState<string | null>(null);
 
   const cards = useMemo(() => [...(setQuery.data ?? [])].sort(byNumber), [setQuery.data]);
@@ -43,7 +48,7 @@ export default function SetDetailScreen({ route }: Props) {
         <FlatList
           data={cards}
           keyExtractor={(card) => card.id}
-          numColumns={3}
+          numColumns={COLUMNS}
           columnWrapperStyle={{ gap: spacing.sm }}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.huge }}
           ListHeaderComponent={
@@ -64,14 +69,14 @@ export default function SetDetailScreen({ route }: Props) {
             const owned = isOwned(item);
             return (
               <Pressable
-                onPress={() => item.image && setViewing(cardImageUrl(item.image, 'high', 'png'))}
-                style={[styles.cell, { borderRadius: radius.sm }]}
+                onPress={() => item.image && setViewing(cardImageUrl(item.image, 'high'))}
+                style={[styles.cell, { width: tileWidth, borderRadius: radius.sm }]}
               >
                 {item.image ? (
-                  <Image
-                    source={{ uri: cardImageUrl(item.image) }}
+                  <CardImage
+                    small
+                    uri={cardImageUrl(item.image)}
                     style={[styles.image, owned ? null : styles.notOwned]}
-                    resizeMode="contain"
                   />
                 ) : (
                   <View style={[styles.image, styles.placeholder, { backgroundColor: colors.surfaceAlt }]}>
@@ -93,7 +98,7 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   banner: { alignItems: 'center' },
   textCenter: { textAlign: 'center' },
-  cell: { flex: 1 / 3, overflow: 'hidden' },
+  cell: { overflow: 'hidden' },
   image: { width: '100%', aspectRatio: 2.5 / 3.5 },
   // Apagadas y en gris: se ven para descubrirlas, pero las nuestras resaltan.
   notOwned: { opacity: 0.35, filter: [{ grayscale: 1 }] },

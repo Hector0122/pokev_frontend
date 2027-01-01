@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
 import { useCards } from '../hooks/queries/useCards';
+import { useTileWidth } from '../hooks/useTileWidth';
 import CardTile from '../components/CardTile';
 import EmptyState from '../components/EmptyState';
 import AppIcon from '../components/AppIcon';
@@ -12,6 +13,8 @@ import QueryState from '../components/QueryState';
 import { filterCollection } from '../services/cardDisplay';
 import type { Card } from '../api/types';
 import type { MainTabNavigationProp } from '../navigation/types';
+
+const COLUMNS = 3;
 
 /** "Mi colección" (§5) — exclusivamente las cartas que realmente tenemos. */
 export default function CollectionScreen() {
@@ -27,11 +30,12 @@ export default function CollectionScreen() {
   const visibleCards = useMemo(() => filterCollection(allCards ?? [], deferredQuery), [allCards, deferredQuery]);
   const hasCards = !!allCards && allCards.length > 0;
 
+  const tileWidth = useTileWidth(COLUMNS);
   const renderItem = useCallback(
     ({ item }: { item: Card }) => (
-      <CardTile card={item} onPress={() => navigation.navigate('CardDetail', { cardId: item.id })} />
+      <CardTile card={item} width={tileWidth} onPress={() => navigation.navigate('CardDetail', { cardId: item.id })} />
     ),
-    [navigation],
+    [navigation, tileWidth],
   );
 
   return (
@@ -90,7 +94,7 @@ export default function CollectionScreen() {
           <FlatList
             data={visibleCards}
             keyExtractor={(card) => card.id}
-            numColumns={3}
+            numColumns={COLUMNS}
             columnWrapperStyle={{ gap: spacing.sm }}
             contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.huge }}
             keyboardShouldPersistTaps="handled"
@@ -100,7 +104,7 @@ export default function CollectionScreen() {
               <EmptyState
                 icon={<AppIcon name="psyduck" size={72} />}
                 title={`No tenemos cartas de "${deferredQuery.trim()}"`}
-                description="Probá con otro nombre, expansión o número."
+                description="Prueba con otro nombre, expansión o número."
               />
             }
           />

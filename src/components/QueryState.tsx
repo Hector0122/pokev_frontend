@@ -28,7 +28,7 @@ export default function QueryState({ isLoading, error, onRetry, children }: Prop
   }
 
   if (error) {
-    const message = error instanceof Error ? error.message : 'Algo salió mal. Probá de nuevo.';
+    const message = error instanceof Error ? error.message : 'Algo salió mal. Intenta de nuevo.';
     return (
       <View style={[styles.centered, { padding: spacing.xxl, gap: spacing.md }]}>
         <Text style={styles.icon}>📡</Text>

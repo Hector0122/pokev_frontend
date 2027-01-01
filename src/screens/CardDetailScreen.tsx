@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../theme/ThemeContext';
 import { typeInfo } from '../services/pokemonTypes';
 import { useCard, useCardPrice, useDeleteCard, useSetCardFavorite } from '../hooks/queries/useCards';
-import { cardArtwork, cardTitle, categoryIcon } from '../services/cardDisplay';
+import { cardLarge, cardTitle, categoryIcon } from '../services/cardDisplay';
 import { formatPrice } from '../services/tcgdex';
 import { useTrainers } from '../hooks/queries/useTrainers';
 import { runWithAchievementUnlockDetection } from '../hooks/queries/useAchievements';
 import QueryState from '../components/QueryState';
 import Button from '../components/Button';
 import CelebrationModal from '../components/CelebrationModal';
+import CardImage from '../components/CardImage';
 import ImageViewerModal from '../components/ImageViewerModal';
 import type { RootStackParamList } from '../navigation/types';
 import type { AchievementStatus } from '../api/types';
@@ -45,7 +46,7 @@ export default function CardDetailScreen({ route, navigation }: Props) {
   const [viewerVisible, setViewerVisible] = useState(false);
 
   function confirmDelete() {
-    Alert.alert('Eliminar carta', '¿Seguro que querés eliminar esta carta de la colección?', [
+    Alert.alert('Eliminar carta', '¿Seguro que quieres eliminar esta carta de la colección?', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -90,7 +91,7 @@ export default function CardDetailScreen({ route, navigation }: Props) {
               const info = pokemon
                 ? typeInfo(pokemon.primaryType)
                 : { ...typeInfo('desconocido'), icon: categoryIcon(card.category) };
-              const artwork = cardArtwork(card);
+              const artwork = cardLarge(card);
               const favoriteRoles = new Set(card.favoritedBy.map((f) => f.trainer.role));
 
               return (
@@ -108,7 +109,7 @@ export default function CardDetailScreen({ route, navigation }: Props) {
                     ]}
                   >
                     {artwork ? (
-                      <Image source={{ uri: artwork }} style={styles.artwork} resizeMode="contain" />
+                      <CardImage uri={artwork} style={styles.artwork} />
                     ) : (
                       <Text style={styles.artworkIcon}>{info.icon}</Text>
                     )}
@@ -269,7 +270,7 @@ export default function CardDetailScreen({ route, navigation }: Props) {
 
       <ImageViewerModal
         visible={viewerVisible}
-        imageUri={cardQuery.data ? cardArtwork(cardQuery.data) : null}
+        imageUri={cardQuery.data ? cardLarge(cardQuery.data) : null}
         onClose={() => setViewerVisible(false)}
         rarity={cardQuery.data?.rarity}
       />

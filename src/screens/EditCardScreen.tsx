@@ -83,7 +83,7 @@ export default function EditCardScreen({ route, navigation }: Props) {
       await updateCard.mutateAsync({ id: cardId, input });
       navigation.goBack();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Algo salió mal. Probá de nuevo.');
+      setSaveError(err instanceof Error ? err.message : 'Algo salió mal. Intenta de nuevo.');
     } finally {
       setSaving(false);
     }

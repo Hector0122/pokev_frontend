@@ -12,14 +12,14 @@ import QueryState from '../components/QueryState';
 import type { RootStackParamList } from '../navigation/types';
 import type { Card, TrainerRole } from '../api/types';
 
+const TILE_WIDTH = 120;
+
 function CardRow({ cards, onPressCard }: { cards: Card[]; onPressCard: (id: string) => void }) {
   const { spacing } = useTheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
       {cards.map((card) => (
-        <View key={card.id} style={styles.tileWidth}>
-          <CardTile card={card} onPress={() => onPressCard(card.id)} />
-        </View>
+        <CardTile key={card.id} card={card} width={TILE_WIDTH} onPress={() => onPressCard(card.id)} />
       ))}
     </ScrollView>
   );
@@ -116,7 +116,7 @@ export default function FavoritesScreen({ navigation }: Props) {
           <EmptyState
             icon={<AppIcon name="corazon" size={72} />}
             title="Todavía no hay favoritas"
-            description="Marcá una carta como favorita desde su detalle."
+            description="Marca una carta como favorita desde su detalle."
           />
         )}
       </QueryState>
@@ -128,5 +128,4 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center' },
   backArrow: { fontSize: 24 },
-  tileWidth: { width: 120 },
 });

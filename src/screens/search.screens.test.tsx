@@ -3,15 +3,17 @@
  * red (debounce, mínimo de letras, caché, cancelación) y qué cartas se ven.
  */
 import React from 'react';
+import { Dimensions, FlatList, StyleSheet } from 'react-native';
 import ReactTestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SearchScreen from './SearchScreen';
 import CollectionScreen from './CollectionScreen';
 import CardTile from '../components/CardTile';
-import { searchCards } from '../services/tcgdex';
+import { getSetsMap, searchCards } from '../services/tcgdex';
+import { spacing } from '../theme/tokens';
 import type { Card } from '../api/types';
 
-const mockCollection = [
+let mockCollection = [
   { id: 'c1', pokemon: { id: 25, name: 'Pikachu', primaryType: 'Eléctrico' }, name: null, setName: 'Celebraciones', cardNumber: '25' },
   { id: 'c2', pokemon: { id: 4, name: 'Charmander', primaryType: 'Fuego' }, name: null, setName: 'Base', cardNumber: '46' },
   { id: 'c3', pokemon: null, name: 'Energía Agua', category: 'Energía', setName: 'Escarlata y Púrpura', cardNumber: '3' },
@@ -98,7 +100,7 @@ describe('Buscador', () => {
     await wait(1);
     expect(search).toHaveBeenCalledTimes(1); // una sola búsqueda por la palabra final
     expect(search.mock.calls[0][0]).toEqual({ name: 'pikachu', setId: undefined });
-    expect(text(screen)).toContain('Pikachu # 58');
+    expect(text(screen)).toContain('Pikachu base1 # 58');
   });
 
   it('volver a una búsqueda ya hecha no sale a la red', async () => {
@@ -126,8 +128,33 @@ describe('Buscador', () => {
 
     const firstSignal: AbortSignal = search.mock.calls[0][1];
     expect(firstSignal.aborted).toBe(true);
-    expect(text(screen)).toContain('Charmander # 46');
+    expect(text(screen)).toContain('Charmander base1 # 46');
     expect(text(screen)).not.toContain('No pudimos buscar');
+  });
+
+  it('una sola cuadrícula: cada carta dice su expansión completa y las de la misma expansión van juntas', async () => {
+    const largo = 'Kit de Entrenador HeatGold & SoulSilver (Gyarados)';
+    (getSetsMap as jest.Mock).mockResolvedValueOnce(
+      new Map([
+        ['base1', { id: 'base1', name: 'Base' }],
+        ['tk-hs-g', { id: 'tk-hs-g', name: largo }],
+      ]),
+    );
+    search.mockResolvedValue([
+      card('base1-58', 'Pikachu'),
+      card('tk-hs-g-3', 'Pikachu Gordo'),
+      card('base1-60', 'Pikachu Dos'),
+    ].map((c) => ({ ...c, localId: c.id.split('-').pop()! })));
+    const screen = await render(<SearchScreen />);
+    type(screen, 'pikachu');
+    await wait(300);
+
+    const list = screen.root.findByType(FlatList);
+    expect(list.props.data.map((c: { id: string }) => c.id)).toEqual(['base1-58', 'base1-60', 'tk-hs-g-3']);
+    expect(text(screen)).toContain(`Pikachu Gordo ${largo} # 3`);
+    // Dos expansiones que solo cambian al final no se pueden cortar con "…".
+    const label = screen.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === largo)[0];
+    expect(label.props.numberOfLines).toBeUndefined();
   });
 
   it('si falla la red lo dice', async () => {
@@ -140,6 +167,26 @@ describe('Buscador', () => {
 });
 
 describe('Mi colección', () => {
+  it.each([1, 2, 3, 4, 5])('con %i cartas, todas miden lo mismo en cualquier ancho', async (count) => {
+    const all = mockCollection;
+    mockCollection = Array.from({ length: count }, (_, i) => ({ ...all[0], id: `n${i}` }));
+    for (const width of [320, 360, 411, 600, 800]) {
+      const window = { width, height: 800, scale: 2, fontScale: 1 };
+      act(() => Dimensions.set({ window, screen: window }));
+      const screen = await render(<CollectionScreen />);
+      const widths = screen.root.findAllByType(CardTile).map((tile) => {
+        const style = StyleSheet.flatten(tile.findAll((n) => typeof n.type === 'string')[0].props.style);
+        expect(style.flex).toBeUndefined(); // con flex la última fila se estira
+        return style.width;
+      });
+      expect(widths).toHaveLength(count);
+      expect(new Set(widths).size).toBe(1);
+      expect(widths[0] * 3 + spacing.sm * 2 + spacing.lg * 2).toBeCloseTo(width); // tres llenan justo la fila
+      act(() => screen.unmount());
+    }
+    mockCollection = all;
+  });
+
   const input = (r: ReactTestRenderer.ReactTestRenderer): ReactTestInstance =>
     r.root.findAll((n) => typeof n.props.placeholder === 'string' && n.props.placeholder.startsWith('Buscar en mis'))[0];
   const visible = (r: ReactTestRenderer.ReactTestRenderer) =>

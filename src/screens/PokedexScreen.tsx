@@ -81,7 +81,7 @@ export default function PokedexScreen() {
           <EmptyState
             icon={<AppIcon name="celular" size={72} />}
             title="Todavía no descubrimos ningún Pokémon"
-            description="Agregá tu primera carta y empezamos el descubrimiento."
+            description="Agrega tu primera carta y empezamos el descubrimiento."
             ctaLabel="Agregar carta"
             ctaIcon={<AppIcon name="pokebola" size={20} />}
             onPressCta={() => navigation.navigate('AddCard')}

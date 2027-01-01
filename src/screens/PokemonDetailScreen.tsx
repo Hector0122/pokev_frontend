@@ -3,7 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../theme/ThemeContext';
-import { usePokemonDetail } from '../hooks/queries/usePokemon';
+import { isPokemonComplete, useCompletePokemon, usePokemonDetail } from '../hooks/queries/usePokemon';
 import { typeInfo } from '../services/pokemonTypes';
 import QueryState from '../components/QueryState';
 import type { RootStackParamList } from '../navigation/types';
@@ -25,6 +25,7 @@ export default function PokemonDetailScreen({ route, navigation }: Props) {
   const { pokemonId } = route.params;
   const { colors, spacing, radius, type, fontFamily, elevation } = useTheme();
   const pokemonQuery = usePokemonDetail(pokemonId);
+  useCompletePokemon(pokemonQuery.data);
 
   return (
     <SafeAreaView style={[styles.flex1, { backgroundColor: colors.background }]} edges={['top', 'left', 'right', 'bottom']}>
@@ -71,15 +72,17 @@ export default function PokemonDetailScreen({ route, navigation }: Props) {
                     </View>
                   ) : null}
 
-                  <View style={{ backgroundColor: colors.cardBg, borderRadius: radius.md, padding: spacing.md, ...elevation.sm }}>
-                    {pokemon.region ? <InfoRow label="Región" value={pokemon.region} /> : null}
-                    {pokemon.heightCm !== null ? (
-                      <InfoRow label="Altura" value={`${(pokemon.heightCm / 100).toFixed(1)} m`} />
-                    ) : null}
-                    {pokemon.weightHg !== null ? (
-                      <InfoRow label="Peso" value={`${(pokemon.weightHg / 10).toFixed(1)} kg`} />
-                    ) : null}
-                  </View>
+                  {pokemon.region || pokemon.heightCm !== null || pokemon.weightHg !== null ? (
+                    <View style={{ backgroundColor: colors.cardBg, borderRadius: radius.md, padding: spacing.md, ...elevation.sm }}>
+                      {pokemon.region ? <InfoRow label="Región" value={pokemon.region} /> : null}
+                      {pokemon.heightCm !== null ? (
+                        <InfoRow label="Altura" value={`${(pokemon.heightCm / 100).toFixed(1)} m`} />
+                      ) : null}
+                      {pokemon.weightHg !== null ? (
+                        <InfoRow label="Peso" value={`${(pokemon.weightHg / 10).toFixed(1)} kg`} />
+                      ) : null}
+                    </View>
+                  ) : null}
 
                   <View style={{ gap: spacing.sm }}>
                     <Text style={{ ...type.h2, color: colors.text }}>Evoluciones</Text>
@@ -108,7 +111,9 @@ export default function PokemonDetailScreen({ route, navigation }: Props) {
                         ))}
                       </View>
                     ) : (
-                      <Text style={{ ...type.bodySm, color: colors.textSecondary }}>Este Pokémon no evoluciona.</Text>
+                      <Text style={{ ...type.bodySm, color: colors.textSecondary }}>
+                        {isPokemonComplete(pokemon) ? 'Este Pokémon no evoluciona.' : 'Todavía no tenemos sus evoluciones.'}
+                      </Text>
                     )}
                   </View>
                 </>

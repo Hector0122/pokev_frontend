@@ -43,7 +43,7 @@ export async function captureCardPhoto(): Promise<{ base64: string; mimeType: st
   // caracteres — hay que sacarlos antes de armar un data:image URI o mandar
   // esto a la API, si no algunos parsers lo rechazan.
   const base64 = scannedImages[0].replace(/[\r\n]/g, '');
-  if (!base64) throw new Error('No pudimos usar esa foto. Probá de nuevo.');
+  if (!base64) throw new Error('No pudimos usar esa foto. Intenta de nuevo.');
 
   return { base64, mimeType: 'image/jpeg' };
 }

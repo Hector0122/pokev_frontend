@@ -10,8 +10,8 @@
  * especial del emulador (`10.0.2.2`) que se usaba antes acá — encontrado en
  * add-v03-buscador-and-simplify-ux al verificar en dispositivo real.
  *
- * Si en algún momento SÍ corrés `pokev_backend` local para probar cambios de
- * backend sin tocar producción, reemplazá esto por la IP LAN de tu máquina
+ * Si en algún momento SÍ corres `pokev_backend` local para probar cambios de
+ * backend sin tocar producción, reemplaza esto por la IP LAN de tu máquina
  * (ej. `http://192.168.x.x:3000`) mientras la uses, y devolvelo después.
  */
 import { APP_API_KEY as ENV_APP_API_KEY } from '@env';
