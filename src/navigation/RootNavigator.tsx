@@ -20,6 +20,9 @@ import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+// Estos juegos giran con el teléfono ('all' = aunque el giro automático esté apagado); el resto de la app va en vertical.
+const ROTATES = { orientation: 'all' } as const;
+
 /**
  * Main (tabs) + Carta/Pokémon en detalle y el flujo de agregar/editar
  * carta, todos empujados encima y alcanzables desde cualquier tab (§4, §6,
@@ -30,7 +33,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function RootNavigator() {
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator screenOptions={{ headerShown: false, orientation: 'portrait_up' }}>
         <Stack.Screen name="Main" component={MainTabs} />
         <Stack.Screen name="CardDetail" component={CardDetailScreen} />
         <Stack.Screen name="PokemonDetail" component={PokemonDetailScreen} />
@@ -45,9 +48,9 @@ export default function RootNavigator() {
         <Stack.Screen name="GameValue" component={ValueGameScreen} />
         <Stack.Screen name="GameWho" component={WhoGameScreen} />
         <Stack.Screen name="GameBattle" component={BattleScreen} />
-        <Stack.Screen name="GameMemory" component={MemoryGameScreen} />
-        <Stack.Screen name="GamePuzzle" component={PuzzleGameScreen} />
-        <Stack.Screen name="GameCatch" component={CatchGameScreen} />
+        <Stack.Screen name="GameMemory" component={MemoryGameScreen} options={ROTATES} />
+        <Stack.Screen name="GamePuzzle" component={PuzzleGameScreen} options={ROTATES} />
+        <Stack.Screen name="GameCatch" component={CatchGameScreen} options={ROTATES} />
         <Stack.Screen name="Sets" component={SetsScreen} />
         <Stack.Screen name="SetDetail" component={SetDetailScreen} />
       </Stack.Navigator>

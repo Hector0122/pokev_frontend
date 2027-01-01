@@ -2,13 +2,21 @@ import {
   battleWinner,
   buildMemoryDeck,
   buildWhoRound,
+  CATCH_HOLES,
+  catchGrid,
   catchPoints,
+  dealBattle,
+  fitGrid,
+  fitPair,
+  NEW_BATTLE_SCORE,
+  parseBattleScore,
   pickHole,
   popDuration,
   isNewRecord,
   isPuzzleSolved,
   pickValuePair,
   scramblePuzzle,
+  scoreRound,
   shuffle,
   swapPieces,
 } from './games';
@@ -200,4 +208,103 @@ describe('isNewRecord', () => {
 
 it('scramblePuzzle con menos de 2 piezas no se cuelga', () => {
   expect(scramblePuzzle(1)).toEqual([0]);
+});
+
+// Área libre para el tablero (ya sin encabezado ni barras), en dp.
+const AREAS = {
+  'teléfono chico vertical': { width: 336, height: 480 },
+  'teléfono chico horizontal': { width: 396, height: 316 },
+  'teléfono alto (20:9) vertical': { width: 387, height: 740 },
+  'teléfono alto (20:9) horizontal': { width: 627, height: 367 },
+  'tableta vertical': { width: 776, height: 1080 },
+  'tableta horizontal': { width: 1036, height: 730 },
+};
+const CARD = 1.4;
+
+describe.each(Object.entries(AREAS))('acomodo en %s', (_name, area) => {
+  it.each([1, 6, 10, 12])('fitGrid: %i cartas caben sin deformarse y no podrían ser más grandes', (count) => {
+    const gap = 8;
+    const grid = fitGrid({ count, ...area, ratio: CARD, gap });
+    const used = (columns: number, w: number) => ({
+      width: columns * w + gap * (columns - 1),
+      height: Math.ceil(count / columns) * w * CARD + gap * (Math.ceil(count / columns) - 1),
+    });
+    expect(grid.columns * grid.rows).toBeGreaterThanOrEqual(count);
+    expect(grid.cellHeight / grid.cellWidth).toBeCloseTo(CARD);
+    expect(used(grid.columns, grid.cellWidth).width).toBeLessThanOrEqual(area.width);
+    expect(used(grid.columns, grid.cellWidth).height).toBeLessThanOrEqual(area.height);
+    // Con 1 dp más no cabrían, con ningún número de columnas.
+    for (let columns = 1; columns <= count; columns++) {
+      const bigger = used(columns, grid.cellWidth + 1);
+      expect(bigger.width > area.width || bigger.height > area.height).toBe(true);
+    }
+  });
+
+  it('catchGrid: 12 hoyos que cubren toda el área, 3×4 o 4×3, sin encimarse', () => {
+    const grid = catchGrid(area.width, area.height);
+    expect(grid.columns).toBe(area.width > area.height ? 4 : 3);
+    expect(grid.cellWidth * grid.columns).toBeCloseTo(area.width);
+    expect(grid.cellHeight * (CATCH_HOLES / grid.columns)).toBeCloseTo(area.height);
+    expect(grid.holeWidth).toBeLessThan(grid.cellWidth);
+    expect(grid.holeHeight).toBeLessThan(grid.cellHeight);
+    expect(grid.holeHeight).toBeGreaterThan(48); // se puede tocar con el dedo
+  });
+
+  it('fitPair: las dos cartas y su texto caben', () => {
+    const input = { ...area, ratio: CARD, gap: 8, frame: 22, textWidth: 140, textHeight: 100 };
+    const { stacked, cardWidth } = fitPair(input);
+    const h = cardWidth * CARD;
+    expect(stacked ? cardWidth + 22 + 140 : (cardWidth + 22) * 2 + 8).toBeLessThanOrEqual(area.width);
+    expect(stacked ? (h + 22) * 2 + 8 : h + 22 + 100).toBeLessThanOrEqual(area.height);
+    expect(cardWidth).toBeGreaterThan(80);
+  });
+});
+
+it('fitPair elige el acomodo que deja la carta más grande', () => {
+  const rest = { ratio: CARD, gap: 8, frame: 22, textWidth: 140, textHeight: 100 };
+  expect(fitPair({ width: 387, height: 740, ...rest }).stacked).toBe(true);
+  expect(fitPair({ width: 1036, height: 730, ...rest }).stacked).toBe(false);
+});
+
+it('fitGrid sin espacio no da tamaños negativos', () => {
+  expect(fitGrid({ count: 12, width: 0, height: 0, ratio: CARD, gap: 8 }).cellWidth).toBe(0);
+});
+
+describe('dealBattle', () => {
+  const load = async (damage: number) => ({ damage, hp: 60 });
+
+  it('reparte 6 y cambia las que no tienen ataque por otras que sí', async () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const dealt = await dealBattle([0, 0, 0, 10, 20, 30, 40, 50, 60, 70, 80, 90], load, 6, seeded(seed));
+      expect(dealt).toHaveLength(6);
+      expect(dealt.every((f) => f.damage > 0)).toBe(true);
+      expect(new Set(dealt.map((f) => f.damage)).size).toBe(6); // ninguna repetida
+    }
+  });
+
+  it('con colección chica reparte menos, mínimo 2', async () => {
+    expect(await dealBattle([10, 20, 30], load)).toHaveLength(3);
+    expect(await dealBattle([0, 10], load)).toHaveLength(2);
+  });
+
+  it('si TCGdex no contesta juega con lo que hay y no espera otra tanda', async () => {
+    const noData = jest.fn(async () => ({ damage: 0, hp: 0 }));
+    expect(await dealBattle(Array.from({ length: 20 }, (_, i) => i), noData)).toHaveLength(6);
+    expect(noData).toHaveBeenCalledTimes(6);
+  });
+});
+
+describe('marcador de la batalla', () => {
+  it('suma al ganador, el empate no suma, y siempre se alterna quién empieza', () => {
+    const one = scoreRound(NEW_BATTLE_SCORE, 'KID');
+    expect(one).toEqual({ DAD: 0, KID: 1, starts: 'KID' });
+    expect(scoreRound(one, 'tie')).toEqual({ DAD: 0, KID: 1, starts: 'DAD' });
+  });
+
+  it('se recupera lo guardado; si falta o está dañado empieza de cero', () => {
+    expect(parseBattleScore('{"DAD":3,"KID":5,"starts":"KID"}')).toEqual({ DAD: 3, KID: 5, starts: 'KID' });
+    for (const bad of [null, '', 'x', 'null', '{"DAD":-1,"KID":2}', '{"DAD":"3","KID":2}']) {
+      expect(parseBattleScore(bad)).toEqual(NEW_BATTLE_SCORE);
+    }
+  });
 });

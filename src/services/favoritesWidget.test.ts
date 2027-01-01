@@ -5,8 +5,8 @@ import {
   pruneImageCache,
   readCachedImage,
   syncFavoritesWidget,
-  widgetImageUrl,
 } from './favoritesWidget';
+import { cardLarge } from './cardDisplay';
 import type { Card } from '../api/types';
 
 jest.mock('react-native-android-widget', () => ({
@@ -33,9 +33,9 @@ beforeEach(async () => {
 
 describe('fotos del widget', () => {
   it('usa high.webp de TCGdex (misma resolución, mucho más liviana)', () => {
-    expect(widgetImageUrl(`${TCG}/high.png`)).toBe(`${TCG}/high.webp`);
-    expect(widgetImageUrl('https://r2.example/scan.jpg')).toBe('https://r2.example/scan.jpg');
-    expect(widgetImageUrl(null)).toBeNull();
+    expect(cardLarge({ imageUrl: `${TCG}/high.png`, pokemon: null })).toBe(`${TCG}/high.webp`);
+    expect(cardLarge({ imageUrl: 'https://r2.example/scan.jpg', pokemon: null })).toBe('https://r2.example/scan.jpg');
+    expect(cardLarge({ imageUrl: null, pokemon: null })).toBeNull();
   });
 
   it('una foto escaneada grande se guarda en pedazos que Android sí puede leer (<2 MB cada uno)', async () => {

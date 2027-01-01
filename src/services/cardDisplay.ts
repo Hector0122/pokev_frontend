@@ -19,6 +19,11 @@ export function cardThumb(card: Pick<Card, 'imageUrl' | 'pokemon'>): string | nu
   return cardArtwork(card)?.replace(/\/high\.png$/, '/low.webp') ?? null;
 }
 
+/** Para verla grande (juegos, widget): `high.webp` tiene la misma resolución que el `high.png` guardado y pesa ~5× menos. */
+export function cardLarge(card: Pick<Card, 'imageUrl' | 'pokemon'>): string | null {
+  return cardArtwork(card)?.replace(/\/high\.png$/, '/high.webp') ?? null;
+}
+
 /**
  * "¿Ya la tenemos?" para una carta del catálogo TCGdex: por `tcgdexId` si la
  * guardamos con él, si no por nombre + número (las cartas viejas tienen la

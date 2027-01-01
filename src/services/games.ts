@@ -109,3 +109,123 @@ export function isNewRecord(best: number | null, value: number, better: 'high' |
   if (better === 'high') return value > (best ?? 0);
   return best === null || value < best;
 }
+
+/**
+ * Acomoda `count` casillas iguales (`ratio` = alto/ancho) en un área: prueba
+ * cada número de columnas y se queda con el que da las casillas más grandes,
+ * sin deformarlas ni salirse. Con `count: 1` es "lo más grande que quepa".
+ */
+export function fitGrid({
+  count,
+  width,
+  height,
+  ratio,
+  gap = 0,
+}: {
+  count: number;
+  width: number;
+  height: number;
+  ratio: number;
+  gap?: number;
+}): { columns: number; rows: number; cellWidth: number; cellHeight: number } {
+  let best = { columns: 1, rows: count, cellWidth: 0, cellHeight: 0 };
+  for (let columns = 1; columns <= count; columns++) {
+    const rows = Math.ceil(count / columns);
+    const cellWidth = Math.floor(
+      Math.min((width - gap * (columns - 1)) / columns, (height - gap * (rows - 1)) / rows / ratio),
+    );
+    if (cellWidth > best.cellWidth) best = { columns, rows, cellWidth, cellHeight: cellWidth * ratio };
+  }
+  return best;
+}
+
+/**
+ * Dos cartas con texto (Batalla, ¿Cuál vale más?): lado a lado con el texto
+ * abajo, o una sobre otra con el texto al lado — lo que deje la carta más grande.
+ */
+export function fitPair({
+  width,
+  height,
+  ratio,
+  gap,
+  frame,
+  textWidth,
+  textHeight,
+}: {
+  width: number;
+  height: number;
+  ratio: number;
+  gap: number;
+  /** Borde + relleno del marco de cada carta (los dos lados sumados). */
+  frame: number;
+  textWidth: number;
+  textHeight: number;
+}): { stacked: boolean; cardWidth: number } {
+  const beside = Math.min((width - gap) / 2 - frame, (height - frame - textHeight) / ratio);
+  const stacked = Math.min(width - frame - textWidth, ((height - gap) / 2 - frame) / ratio);
+  return { stacked: stacked > beside, cardWidth: Math.max(0, Math.floor(Math.max(stacked, beside))) };
+}
+
+export const CATCH_HOLES = 12;
+
+/** ¡Atrápalo!: 12 hoyos que cubren toda el área — 3×4 en vertical, 4×3 en horizontal (el hoyo se ensancha, no se encoge). */
+export function catchGrid(width: number, height: number) {
+  const columns = width > height ? 4 : 3;
+  const cellWidth = width / columns;
+  const cellHeight = height / (CATCH_HOLES / columns);
+  const holeHeight = Math.min(cellWidth, cellHeight) * 0.82;
+  return { columns, cellWidth, cellHeight, holeWidth: Math.min(cellWidth * 0.82, holeHeight * 1.5), holeHeight };
+}
+
+/**
+ * Batalla: qué carta hay en cada lugar de la mesa. Se decide aquí, antes de que
+ * nadie toque. Prueba hasta el doble de cartas para que todas tengan ataque con
+ * daño; si no salen ni 2 (colección chica o TCGdex caído) juega con las que haya.
+ */
+export async function dealBattle<T, F extends Fighter>(
+  cards: T[],
+  load: (card: T) => Promise<F>,
+  size = 6,
+  rand = Math.random,
+): Promise<F[]> {
+  const pool = shuffle(cards, rand);
+  const tried = await Promise.all(pool.slice(0, size).map(load));
+  const strong = (list: F[]) => list.filter((f) => f.damage > 0);
+  const found = strong(tried).length;
+  // Si ninguna trajo ataque es que no hay conexión: no se espera otra tanda.
+  if (found > 0 && found < size) tried.push(...(await Promise.all(pool.slice(size, size * 2).map(load))));
+  const dealt = strong(tried).length >= 2 ? strong(tried) : tried;
+  return shuffle(dealt.slice(0, size), rand);
+}
+
+export interface BattleScore {
+  DAD: number;
+  KID: number;
+  /** Quién escoge primero en la próxima ronda. */
+  starts: 'DAD' | 'KID';
+}
+
+export const NEW_BATTLE_SCORE: BattleScore = { DAD: 0, KID: 0, starts: 'DAD' };
+
+/** Marcador leído del teléfono; si falta o está dañado, se empieza de cero. */
+export function parseBattleScore(raw: string | null): BattleScore {
+  try {
+    const saved = JSON.parse(raw ?? '');
+    const valid = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+    if (valid(saved.DAD) && valid(saved.KID)) {
+      return { DAD: saved.DAD, KID: saved.KID, starts: saved.starts === 'KID' ? 'KID' : 'DAD' };
+    }
+  } catch {
+    // dato dañado
+  }
+  return NEW_BATTLE_SCORE;
+}
+
+/** Suma la ronda (el empate no suma) y pasa el turno de empezar al otro. */
+export function scoreRound(score: BattleScore, result: 'DAD' | 'KID' | 'tie'): BattleScore {
+  return {
+    DAD: score.DAD + (result === 'DAD' ? 1 : 0),
+    KID: score.KID + (result === 'KID' ? 1 : 0),
+    starts: score.starts === 'DAD' ? 'KID' : 'DAD',
+  };
+}

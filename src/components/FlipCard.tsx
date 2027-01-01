@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-const CARD_RATIO = 3.5 / 2.5; // alto/ancho de una carta TCG real
+export const CARD_RATIO = 3.5 / 2.5; // alto/ancho de una carta TCG real
 
 /**
  * Carta que empieza boca abajo (el dorso de assets/icons) y se voltea al
